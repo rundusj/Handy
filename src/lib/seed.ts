@@ -43,6 +43,7 @@ function item(
   notes: string,
   timeIntervalMax: number | null = null,
   fields: CustomField[] = [],
+  parts = '',
 ): MaintenanceItem {
   return {
     id,
@@ -57,7 +58,7 @@ function item(
     baselineServiceMileage: null,
     lastServiceDate: null,
     lastServiceMileage: null,
-    parts: '',
+    parts,
     fields,
     notes,
     createdAt: NOW,
@@ -67,8 +68,7 @@ function item(
 
 export function starterData(): { places: Place[]; assets: Asset[]; items: MaintenanceItem[]; categories: string[] } {
   const assets: Asset[] = [
-    asset('seed-hvac', 'place-home', 0, 'HVAC', 'house', '', 'Write the filter size and MERV rating after the next change.', [
-      field('seed-hvac-size', 'Filter size'),
+    asset('seed-hvac', 'place-home', 0, 'HVAC', 'house', '', 'Five example filters. Edit each size, part, and interval.', [
       field('seed-hvac-merv', 'MERV'),
     ]),
     asset('seed-model-3', 'place-car-1', 0, 'Tesla Model 3', 'vehicle', 'Tesla Model 3', 'Cabin filter and 12V battery intervals can be edited.'),
@@ -79,8 +79,8 @@ export function starterData(): { places: Place[]; assets: Asset[]; items: Mainte
       1,
       'RO system',
       'house',
-      '',
-      'Replace the membrane every 2 to 3 years, or sooner if TDS rejection falls below 75%.',
+      'Kitchen',
+      'Kitchen RO. Five example filters, each with its own part and interval. Part numbers are left blank.',
       [field('seed-ro-feed', 'Feed TDS'), field('seed-ro-product', 'Product TDS'), field('seed-ro-reject', 'Rejection %')],
     ),
     asset('seed-well', 'place-home', 2, 'Private well', 'house', '', 'Keep lab reports with the service log photos.', [
@@ -97,16 +97,45 @@ export function starterData(): { places: Place[]; assets: Asset[]; items: Mainte
   ]
 
   const items: MaintenanceItem[] = [
-    item('seed-hvac-filter', 'seed-hvac', 'Air filter', 0, 1, 'months', 'Record size and MERV rating. Change every 1 to 3 months.', 3, [
-      field('seed-hvac-filter-size', 'Filter size'),
-      field('seed-hvac-filter-merv', 'MERV'),
-    ]),
+    item('seed-hvac-filter-1', 'seed-hvac', 'Main return filter', 0, 1, 'months', 'Example interval. Edit the size and part as needed.', 3, [
+      field('seed-hvac-filter-1-size', 'Filter size', '20x25x1'),
+      field('seed-hvac-filter-1-merv', 'MERV', ''),
+    ], 'Generic pleated filter'),
+    item('seed-hvac-filter-2', 'seed-hvac', 'Upstairs return filter', 1, 1, 'months', 'Example interval. Edit the size and part as needed.', 3, [
+      field('seed-hvac-filter-2-size', 'Filter size', '16x25x1'),
+      field('seed-hvac-filter-2-merv', 'MERV', ''),
+    ], 'Generic pleated filter'),
+    item('seed-hvac-filter-3', 'seed-hvac', 'Downstairs return filter', 2, 2, 'months', 'Example interval. Edit the size and part as needed.', 3, [
+      field('seed-hvac-filter-3-size', 'Filter size', '16x25x1'),
+      field('seed-hvac-filter-3-merv', 'MERV', ''),
+    ], 'Generic pleated filter'),
+    item('seed-hvac-filter-4', 'seed-hvac', 'Bedroom filter', 3, 1, 'months', 'Example interval. Edit the size and part as needed.', 3, [
+      field('seed-hvac-filter-4-size', 'Filter size', '14x20x1'),
+      field('seed-hvac-filter-4-merv', 'MERV', ''),
+    ], 'Generic pleated filter'),
+    item('seed-hvac-filter-5', 'seed-hvac', 'Hall filter', 4, 3, 'months', 'Example interval. Edit the size and part as needed.', null, [
+      field('seed-hvac-filter-5-size', 'Filter size', '14x20x1'),
+      field('seed-hvac-filter-5-merv', 'MERV', ''),
+    ], 'Generic pleated filter'),
     item('seed-m3-cabin', 'seed-model-3', 'Cabin air filter', 0, 24, 'months', 'Tesla cabin filter. Add a mileage interval if you prefer.'),
     item('seed-m3-12v', 'seed-model-3', '12V battery', 1, 4, 'years', 'Inspect or replace the 12V battery. Edit this interval as needed.'),
     item('seed-my-cabin', 'seed-model-y', 'Cabin air filter', 0, 24, 'months', 'Tesla cabin filter. Add a mileage interval if you prefer.'),
     item('seed-my-12v', 'seed-model-y', '12V battery', 1, 4, 'years', 'Inspect or replace the 12V battery. Edit this interval as needed.'),
-    item('seed-ro-membrane', 'seed-ro', 'Membrane', 0, 2, 'years', 'Replace every 2 to 3 years, or when TDS rejection falls below 75%.', 3),
-    item('seed-ro-prefilters', 'seed-ro', 'Prefilters', 1, 6, 'months', 'Replace prefilters every 6 to 12 months.', 12),
+    item('seed-ro-sediment', 'seed-ro', 'Sediment filter', 0, 6, 'months', 'Example kitchen RO stage. Edit the part and interval.', null, [
+      field('seed-ro-sediment-part', 'Part number', ''),
+    ], 'Sediment cartridge'),
+    item('seed-ro-carbon', 'seed-ro', 'Carbon prefilter', 1, 6, 'months', 'Example kitchen RO stage. Edit the part and interval.', 12, [
+      field('seed-ro-carbon-part', 'Part number', ''),
+    ], 'Carbon cartridge'),
+    item('seed-ro-membrane', 'seed-ro', 'RO membrane', 2, 2, 'years', 'Replace every 2 to 3 years, or sooner if TDS rejection falls below 75%.', 3, [
+      field('seed-ro-membrane-part', 'Part number', ''),
+    ], 'RO membrane'),
+    item('seed-ro-post', 'seed-ro', 'Post-carbon filter', 3, 12, 'months', 'Example kitchen RO stage. Edit the part and interval.', null, [
+      field('seed-ro-post-part', 'Part number', ''),
+    ], 'Post-carbon cartridge'),
+    item('seed-ro-polish', 'seed-ro', 'Polishing filter', 4, 12, 'months', 'Example kitchen RO stage. Edit the part and interval.', null, [
+      field('seed-ro-polish-part', 'Part number', ''),
+    ], 'Polishing cartridge'),
     item('seed-well-bacteria', 'seed-well', 'Bacteria and nitrate test', 0, 1, 'years', 'Test yearly. Attach the lab report photo to the service log.'),
     item('seed-well-hardness', 'seed-well', 'Hardness test', 1, 1, 'years', 'Periodic hardness test. Default interval is yearly and can be edited.'),
     item('seed-locks-batteries', 'seed-locks', 'Batteries', 0, 6, 'months', 'Replace lock batteries every 6 to 12 months.', 12),

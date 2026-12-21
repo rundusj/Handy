@@ -46,6 +46,7 @@ interface HandyStore {
   saveItems: (items: MaintenanceItem[]) => Promise<void>
   removeItem: (id: string) => Promise<void>
   saveLog: (log: ServiceLog, photos: PhotoRecord[]) => Promise<void>
+  saveLogs: (logs: ServiceLog[], photos: PhotoRecord[]) => Promise<void>
   removeLog: (id: string) => Promise<void>
   saveCategories: (categories: string[]) => Promise<void>
   importBackup: (data: {
@@ -188,18 +189,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refresh],
   )
 
-  const saveLog = useCallback(
-    async (log: ServiceLog, newPhotos: PhotoRecord[]) => {
+  const saveLogs = useCallback(
+    async (nextLogs: ServiceLog[], newPhotos: PhotoRecord[]) => {
       for (const photo of newPhotos) await putPhoto(photo)
-      await putLog(log)
-      if (log.itemId) await recomputeItemLastService(log.itemId)
-      if (log.mileage != null) {
+      for (const log of nextLogs) await putLog(log)
+      const itemIds = new Set(nextLogs.map((log) => log.itemId).filter((id): id is string => Boolean(id)))
+      for (const itemId of itemIds) await recomputeItemLastService(itemId)
+      const mileageLog = [...nextLogs].reverse().find((log) => log.mileage != null)
+      if (mileageLog?.mileage != null) {
         const snapshot = await loadSnapshot()
-        const asset = snapshot.assets.find((entry) => entry.id === log.assetId)
-        if (asset && (asset.currentMileage == null || log.mileage >= asset.currentMileage)) {
+        const asset = snapshot.assets.find((entry) => entry.id === mileageLog.assetId)
+        if (asset && (asset.currentMileage == null || mileageLog.mileage >= asset.currentMileage)) {
           await putAsset({
             ...asset,
-            currentMileage: log.mileage,
+            currentMileage: mileageLog.mileage,
             updatedAt: new Date().toISOString(),
           })
         }
@@ -207,6 +210,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await refresh()
     },
     [refresh],
+  )
+
+  const saveLog = useCallback(
+    async (log: ServiceLog, newPhotos: PhotoRecord[]) => {
+      await saveLogs([log], newPhotos)
+    },
+    [saveLogs],
   )
 
   const removeLog = useCallback(
@@ -263,6 +273,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveItems,
       removeItem,
       saveLog,
+      saveLogs,
       removeLog,
       saveCategories,
       importBackup,
@@ -286,6 +297,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveItems,
       removeItem,
       saveLog,
+      saveLogs,
       removeLog,
       saveCategories,
       importBackup,

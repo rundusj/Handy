@@ -1,4 +1,4 @@
-import { BackButton, Breadcrumb } from '../components/Breadcrumb'
+import { Breadcrumb } from '../components/Breadcrumb'
 import { StatusPill } from '../components/StatusPill'
 import { formatDisplayDate, todayISO } from '../lib/dates'
 import { formatInterval, getDueInfo } from '../lib/due'
@@ -30,23 +30,26 @@ export function ItemDetail({ systemId, itemId }: { systemId: string; itemId: str
           <h1>{item.name}</h1>
           <p className="lede">{formatInterval(item)}</p>
         </div>
-        <BackButton hash={`#/systems/${system.id}`} label={system.name} />
-      </div>
-      <section className="card">
-        <StatusPill status={due.status} />
-        <p className="muted small">{due.summary}</p>
-        {item.lastServiceDate ? <p>Last service: {formatDisplayDate(item.lastServiceDate)}</p> : <p>Not logged yet</p>}
-        {item.notes ? <p>{item.notes}</p> : null}
         <button
           type="button"
           className="btn btn-primary"
           onClick={() => {
-            sessionStorage.setItem('handy-draft', JSON.stringify({ placeId: place?.id, assetId: system.id, itemId: item.id, workDone: item.name }))
+            sessionStorage.setItem('handy-draft', JSON.stringify({ placeId: place?.id, assetId: system.id, itemId: item.id, itemIds: [item.id], workDone: item.name }))
             window.location.hash = '#/add'
           }}
         >
           Log this item
         </button>
+      </div>
+      <section className="card">
+        <StatusPill status={due.status} />
+        <p className="muted small">{due.summary}</p>
+        {item.lastServiceDate ? <p>Last service: {formatDisplayDate(item.lastServiceDate)}</p> : <p>Not logged yet</p>}
+        {item.parts ? <p>Parts: {item.parts}</p> : null}
+        {item.fields.filter((field) => field.value).map((field) => (
+          <p key={field.id}>{field.name}: {field.value}</p>
+        ))}
+        {item.notes ? <p>{item.notes}</p> : null}
       </section>
       <section className="card">
         <h2>History</h2>

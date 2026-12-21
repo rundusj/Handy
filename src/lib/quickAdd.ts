@@ -40,6 +40,7 @@ export function parseQuickAdd(
     placeId: null,
     assetId: null,
     itemId: null,
+    itemIds: [],
     date: today,
     mileage: null,
     workDone: '',
@@ -147,6 +148,7 @@ export function parseQuickAdd(
     const pattern = new RegExp(escapeRegExp(item.name), 'i')
     if (pattern.test(original)) {
       draft.itemId = item.id
+      draft.itemIds = [item.id]
       draft.assetId = item.assetId
       remaining = remaining.replace(pattern, ' ')
       break

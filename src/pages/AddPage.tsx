@@ -11,6 +11,7 @@ const EMPTY_DRAFT: QuickAddDraft = {
   placeId: null,
   assetId: null,
   itemId: null,
+  itemIds: [],
   date: todayISO(),
   mileage: null,
   workDone: '',
@@ -27,7 +28,12 @@ function readSessionDraft(): { draft: QuickAddDraft | null; text: string } {
   try {
     const parsed = JSON.parse(raw) as Partial<QuickAddDraft>
     return {
-      draft: { ...EMPTY_DRAFT, date: todayISO(), ...parsed },
+      draft: {
+        ...EMPTY_DRAFT,
+        date: todayISO(),
+        ...parsed,
+        itemIds: parsed.itemIds ?? (parsed.itemId ? [parsed.itemId] : []),
+      },
       text: parsed.ocrText || parsed.workDone || '',
     }
   } catch {
@@ -36,7 +42,7 @@ function readSessionDraft(): { draft: QuickAddDraft | null; text: string } {
 }
 
 export function AddPage() {
-  const { places, assets, items, saveLog } = useStore()
+  const { places, assets, items, saveLogs } = useStore()
   const initial = readSessionDraft()
   const [text, setText] = useState(initial.text)
   const [draft, setDraft] = useState<QuickAddDraft | null>(initial.draft ?? { ...EMPTY_DRAFT, date: todayISO() })
@@ -51,7 +57,9 @@ export function AddPage() {
     [assets, resolvedPlaceId],
   )
   const assetItems = useMemo(
-    () => items.filter((item) => item.assetId === draft?.assetId),
+    () => items
+      .filter((item) => item.assetId === draft?.assetId)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
     [items, draft?.assetId],
   )
 
@@ -63,6 +71,7 @@ export function AddPage() {
       assetId: parsed.assetId ?? draft?.assetId ?? null,
       placeId: assets.find((asset) => asset.id === (parsed.assetId ?? draft?.assetId))?.placeId ?? draft?.placeId ?? null,
       itemId: parsed.itemId ?? draft?.itemId ?? null,
+      itemIds: parsed.itemIds.length ? parsed.itemIds : (draft?.itemIds ?? []),
     })
   }
 
@@ -91,6 +100,7 @@ export function AddPage() {
         notes: parsed.notes || extracted,
         assetId: parsed.assetId ?? draft?.assetId ?? null,
         placeId: assets.find((asset) => asset.id === (parsed.assetId ?? draft?.assetId))?.placeId ?? draft?.placeId ?? null,
+        itemIds: parsed.itemIds.length ? parsed.itemIds : (draft?.itemIds ?? []),
       })
       setOcrStatus('Review the extracted text before saving.')
     } catch (err) {
@@ -106,10 +116,13 @@ export function AddPage() {
     const placeId = draft.placeId ?? assets.find((asset) => asset.id === draft.assetId)?.placeId
     if (!placeId) return
     setSaving(true)
-    const log: ServiceLog = {
+    const selectedIds = draft.itemIds.length ? draft.itemIds : draft.itemId ? [draft.itemId] : [null]
+    const createdAt = new Date().toISOString()
+    const photoIds = photos.map((photo) => photo.id)
+    const logs: ServiceLog[] = selectedIds.map((itemId) => ({
       id: newId(),
-      assetId: draft.assetId,
-      itemId: draft.itemId,
+      assetId: draft.assetId!,
+      itemId,
       date: draft.date || todayISO(),
       mileage: draft.mileage,
       workDone: draft.workDone.trim(),
@@ -117,10 +130,10 @@ export function AddPage() {
       measurements: draft.measurements,
       notes: draft.notes,
       cost: draft.cost,
-      photoIds: photos.map((photo) => photo.id),
-      createdAt: new Date().toISOString(),
-    }
-    await saveLog(log, photos)
+      photoIds,
+      createdAt,
+    }))
+    await saveLogs(logs, photos)
     sessionStorage.removeItem('handy-draft')
     setSaving(false)
     window.location.hash = `#/systems/${draft.assetId}`
@@ -201,7 +214,7 @@ export function AddPage() {
               <select
                 id="draft-place"
                 value={resolvedPlaceId ?? ''}
-                onChange={(event) => setDraft({ ...draft, placeId: event.target.value || null, assetId: null, itemId: null })}
+                onChange={(event) => setDraft({ ...draft, placeId: event.target.value || null, assetId: null, itemId: null, itemIds: [] })}
               >
                 <option value="">Choose asset</option>
                 {places.map((place) => (
@@ -216,7 +229,7 @@ export function AddPage() {
                 value={draft.assetId ?? ''}
                 onChange={(event) => {
                   const system = assets.find((asset) => asset.id === event.target.value)
-                  setDraft({ ...draft, assetId: event.target.value || null, placeId: system?.placeId ?? draft.placeId, itemId: null })
+                  setDraft({ ...draft, assetId: event.target.value || null, placeId: system?.placeId ?? draft.placeId, itemId: null, itemIds: [] })
                 }}
               >
                 <option value="">Choose system</option>
@@ -226,17 +239,37 @@ export function AddPage() {
               </select>
             </div>
             <div className="field">
-              <label htmlFor="draft-item">Maintenance item</label>
-              <select
-                id="draft-item"
-                value={draft.itemId ?? ''}
-                onChange={(event) => setDraft({ ...draft, itemId: event.target.value || null })}
-              >
-                <option value="">None</option>
-                {assetItems.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </select>
+              <span className="muted small">Items serviced</span>
+              {assetItems.length === 0 ? <p className="muted small">Choose a system to pick items.</p> : null}
+              {assetItems.map((item) => {
+                const checked = draft.itemIds.includes(item.id)
+                return (
+                  <label className="row" key={item.id}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => {
+                        const itemIds = checked
+                          ? draft.itemIds.filter((id) => id !== item.id)
+                          : [...draft.itemIds, item.id]
+                        const names = assetItems.filter((entry) => itemIds.includes(entry.id)).map((entry) => entry.name)
+                        setDraft({
+                          ...draft,
+                          itemIds,
+                          itemId: itemIds[0] ?? null,
+                          workDone:
+                            draft.workDone.trim() && !draft.workDone.startsWith('Serviced ')
+                              ? draft.workDone
+                              : names.length
+                                ? `Serviced ${names.join(', ')}`
+                                : '',
+                        })
+                      }}
+                    />
+                    {item.name}
+                  </label>
+                )
+              })}
             </div>
           </div>
           <div className="grid-2">

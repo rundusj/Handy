@@ -6,7 +6,7 @@ The landing screen lists top-level assets. Open one to see its systems, then ope
 
 Starter assets for Lutz, FL:
 
-- Home: HVAC, RO system, private well, septic system, and smart locks
+- Home: HVAC with 5 example filters in 3 sizes, kitchen RO with 5 example filters, private well, septic system, and smart locks. Part numbers are left blank.
 - Car 1: Tesla Model 3
 - Car 2: Tesla Model Y
 - Shed and Yard start empty
@@ -40,7 +40,7 @@ npm run preview
 - Keep custom fields such as filter size, MERV, TDS, PSI, or serial number
 - Add, rename, reorder, and duplicate items
 - Record a baseline last-service date and mileage on an item when there is no log
-- Log service with date, mileage, parts, measurements, notes, cost, and photos
+- Log service for one item or several items in the same system, with date, mileage, parts, measurements, notes, cost, and photos
 - See items that are not logged yet, overdue, due soon (14 days or 500 miles), and upcoming
 - Quick-add from a sentence, or attach a camera/file photo
 - Review in-browser OCR text from labels, receipts, and lab reports before saving
@@ -53,6 +53,6 @@ OCR uses Tesseract.js. Worker, WebAssembly, and English language files are bundl
 
 ## First run
 
-On first launch with an empty database, Handy seeds the starter assets and example items. Last-service dates are left empty, so those items appear under **Not logged yet**. Seeding does not overwrite data you already entered. You can edit or delete any seeded asset or item.
+On first launch with an empty database, Handy seeds the starter assets and example items. Last-service dates are left empty, so those items appear under **Not logged yet**. Seeding does not overwrite data you already entered, and a later starter-data change does not add or replace items in a browser that already has saved data. You can edit or delete any seeded asset or item.
 
 JSON backups are versioned. Import reads the current backup format and the previous version 1 format.

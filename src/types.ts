@@ -107,6 +107,7 @@ export interface QuickAddDraft {
   placeId: string | null
   assetId: string | null
   itemId: string | null
+  itemIds: string[]
   date: string
   mileage: number | null
   workDone: string

@@ -132,6 +132,7 @@ img { max-width: 100%; }
 .pill {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   border-radius: 999px;
   padding: 2px 8px;
   font-size: 0.75rem;
@@ -186,6 +187,44 @@ img { max-width: 100%; }
 .crumb { appearance: none; border: 0; background: transparent; padding: 0; color: var(--teal-dark); cursor: pointer; }
 .place-open { appearance: none; border: 0; background: transparent; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 0 0 8px; cursor: pointer; }
 .place-card { border: 1px solid var(--line); background: var(--bg-elev); padding: 16px; cursor: pointer; }
+.browse-card { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
+.browse-card .place-open { padding: 0; }
+.overflow { position: relative; }
+.icon-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.overflow-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  min-width: 180px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.overflow-menu button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.overflow-menu button:hover { background: #f3efe6; }
+.overflow-menu .danger { color: var(--red); }
+.overflow-field { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; font-size: 0.85rem; color: var(--muted); }
 .due-summary { margin: 0 0 12px; }
 
 .bottom-nav { display: none; }

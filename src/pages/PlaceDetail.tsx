@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { BackButton, Breadcrumb } from '../components/Breadcrumb'
+import { Breadcrumb } from '../components/Breadcrumb'
+import { OverflowMenu } from '../components/OverflowMenu'
 import { todayISO } from '../lib/dates'
 import { countDue } from '../lib/hierarchy'
 import { emptyAsset } from '../lib/forms'
@@ -50,22 +51,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
           <h1>{place.name}</h1>
           <p className="lede">Systems in this asset.</p>
         </div>
-        <div className="row wrap">
-          <BackButton hash="#/" label="assets" />
-          <button type="button" className="btn" onClick={() => { setPlaceName(place.name); setEditingPlace(true) }}>Edit</button>
-          <button type="button" className="btn" disabled={places[0]?.id === place.id} onClick={() => void movePlace(-1)}>Up</button>
-          <button type="button" className="btn" disabled={places[places.length - 1]?.id === place.id} onClick={() => void movePlace(1)}>Down</button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              if (confirm(`Delete ${place.name} and its systems, items, and logs?`)) {
-                void removePlace(place.id).then(() => { window.location.hash = '#/' })
-              }
-            }}
-          >
-            Delete
-          </button>
+        <div className="row">
           <button
             type="button"
             className="btn btn-primary"
@@ -73,6 +59,22 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
           >
             Add system
           </button>
+          <OverflowMenu label={`More actions for ${place.name}`}>
+            <button type="button" onClick={() => { setPlaceName(place.name); setEditingPlace(true) }}>Edit asset</button>
+            <button type="button" disabled={places[0]?.id === place.id} onClick={() => void movePlace(-1)}>Move up</button>
+            <button type="button" disabled={places[places.length - 1]?.id === place.id} onClick={() => void movePlace(1)}>Move down</button>
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                if (confirm(`Delete ${place.name} and its systems, items, and logs?`)) {
+                  void removePlace(place.id).then(() => { window.location.hash = '#/' })
+                }
+              }}
+            >
+              Delete asset
+            </button>
+          </OverflowMenu>
         </div>
       </div>
 
@@ -114,29 +116,28 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
         const systemItems = items.filter((item) => item.assetId === system.id)
         const counts = countDue(systemItems, [system], today)
         return (
-          <section className="card" key={system.id}>
+          <section className="card browse-card" key={system.id}>
             <button type="button" className="place-open" onClick={() => { window.location.hash = `#/systems/${system.id}` }}>
               <strong>{system.name}</strong>
               <span className="muted small">
                 {labelForType(system.type)} · {systemItems.length} item{systemItems.length === 1 ? '' : 's'}
-                {counts.overdue ? ` · ${counts.overdue} overdue` : ''}
-                {counts.dueSoon ? ` · ${counts.dueSoon} due soon` : ''}
+                {` · ${counts.overdue} overdue · ${counts.dueSoon} due soon`}
               </span>
             </button>
-            <div className="row wrap">
-              <button type="button" className="btn" onClick={() => setEditing(system)}>Edit</button>
-              <button type="button" className="btn" disabled={index === 0} onClick={() => void move(system, -1)}>Up</button>
-              <button type="button" className="btn" disabled={index === systems.length - 1} onClick={() => void move(system, 1)}>Down</button>
+            <OverflowMenu label={`More actions for ${system.name}`}>
+              <button type="button" onClick={() => setEditing(system)}>Edit</button>
+              <button type="button" disabled={index === 0} onClick={() => void move(system, -1)}>Move up</button>
+              <button type="button" disabled={index === systems.length - 1} onClick={() => void move(system, 1)}>Move down</button>
               <button
                 type="button"
-                className="btn btn-danger"
+                className="danger"
                 onClick={() => {
                   if (confirm(`Delete ${system.name} and its items and logs?`)) void removeAsset(system.id)
                 }}
               >
                 Delete
               </button>
-            </div>
+            </OverflowMenu>
           </section>
         )
       })}

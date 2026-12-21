@@ -7,7 +7,8 @@ import { formatInterval, getDueInfo } from '../lib/due'
 import { duplicateItem, emptyItem } from '../lib/forms'
 import { useStore } from '../store'
 import type { MaintenanceItem } from '../types'
-import { BackButton, Breadcrumb } from '../components/Breadcrumb'
+import { Breadcrumb } from '../components/Breadcrumb'
+import { OverflowMenu } from '../components/OverflowMenu'
 import { AssetForm, labelForType } from './AssetsPage'
 
 export function AssetDetail({ assetId }: { assetId: string }) {
@@ -72,19 +73,33 @@ export function AssetDetail({ assetId }: { assetId: string }) {
             {asset.currentMileage != null ? ` · ${asset.currentMileage.toLocaleString()} mi` : ''}
           </p>
         </div>
-        <div className="row wrap">
-          <BackButton hash={place ? `#/places/${place.id}` : '#/'} label={place?.name ?? 'assets'} />
-          <button type="button" className="btn" onClick={() => setEditingAsset(true)}>Edit</button>
+        <div className="row">
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => {
-              sessionStorage.setItem('handy-draft', JSON.stringify({ placeId: asset.placeId, assetId: asset.id }))
+              sessionStorage.setItem('handy-draft', JSON.stringify({ placeId: asset.placeId, assetId: asset.id, itemIds: [] }))
               window.location.hash = '#/add'
             }}
           >
             Log service
           </button>
+          <OverflowMenu label={`More actions for ${asset.name}`}>
+            <button type="button" onClick={() => setEditingAsset(true)}>Edit system</button>
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                if (confirm(`Delete ${asset.name} and its items and logs?`)) {
+                  void removeAsset(asset.id).then(() => {
+                    window.location.hash = place ? `#/places/${place.id}` : '#/'
+                  })
+                }
+              }}
+            >
+              Delete system
+            </button>
+          </OverflowMenu>
         </div>
       </div>
 
@@ -103,20 +118,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         <section className="card">
           <FieldSummary fields={asset.fields} />
           {asset.specs ? <p><strong>Other specs:</strong> {asset.specs}</p> : null}
-          <p><strong>Notes:</strong> {asset.notes || '—'}</p>
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              if (confirm(`Delete ${asset.name} and its items and logs?`)) {
-                void removeAsset(asset.id).then(() => {
-                  window.location.hash = place ? `#/places/${place.id}` : '#/'
-                })
-              }
-            }}
-          >
-            Delete system
-          </button>
+          {asset.notes ? <p className="small">{asset.notes}</p> : null}
         </section>
       )}
 
@@ -144,63 +146,58 @@ export function AssetDetail({ assetId }: { assetId: string }) {
 
       {assetItems.map((item, index) => {
         const due = getDueInfo(item, asset, today)
+        const size = item.fields.find((field) => /size/i.test(field.name))?.value
         return (
-          <section className="card" key={item.id}>
+          <section className="card browse-card" key={item.id}>
             <button type="button" className="place-open" onClick={() => { window.location.hash = `#/systems/${asset.id}/items/${item.id}` }}>
               <div className="row spread">
                 <strong>{item.name}</strong>
                 <StatusPill status={due.status} />
               </div>
+              <span className="muted small">
+                {formatInterval(item)}
+                {size ? ` · ${size}` : ''}
+                {item.parts ? ` · ${item.parts}` : ''}
+                {item.lastServiceDate ? ` · last ${formatDisplayDate(item.lastServiceDate)}` : ''}
+              </span>
             </button>
-            <p className="muted small">
-              {formatInterval(item)} · {due.summary}
-              {item.lastServiceDate ? ` · last ${formatDisplayDate(item.lastServiceDate)}` : ''}
-              {item.lastServiceMileage != null ? ` · ${item.lastServiceMileage.toLocaleString()} mi` : ''}
-            </p>
-            <FieldSummary fields={item.fields} />
-            {item.parts ? <p className="small">Parts: {item.parts}</p> : null}
-            {item.notes ? <p className="small">{item.notes}</p> : null}
-            <div className="row wrap">
-              <button type="button" className="btn" onClick={() => setEditingItem(item)}>Rename / edit</button>
-              <button type="button" className="btn" disabled={index === 0} onClick={() => void moveItem(item, -1)}>Up</button>
-              <button type="button" className="btn" disabled={index === assetItems.length - 1} onClick={() => void moveItem(item, 1)}>Down</button>
+            <OverflowMenu label={`More actions for ${item.name}`}>
+              <button type="button" onClick={() => setEditingItem(item)}>Edit</button>
+              <button type="button" disabled={index === 0} onClick={() => void moveItem(item, -1)}>Move up</button>
+              <button type="button" disabled={index === assetItems.length - 1} onClick={() => void moveItem(item, 1)}>Move down</button>
               <button
                 type="button"
-                className="btn"
                 onClick={() => {
                   sessionStorage.setItem(
                     'handy-draft',
-                    JSON.stringify({ placeId: asset.placeId, assetId: asset.id, itemId: item.id, workDone: item.name }),
+                    JSON.stringify({
+                      placeId: asset.placeId,
+                      assetId: asset.id,
+                      itemId: item.id,
+                      itemIds: [item.id],
+                      workDone: item.name,
+                    }),
                   )
                   window.location.hash = '#/add'
                 }}
               >
                 Log this item
               </button>
+              <label className="overflow-field">
+                Duplicate to
+                <select
+                  aria-label={`Duplicate ${item.name} to system`}
+                  value={duplicateTarget[item.id] ?? ''}
+                  onChange={(event) => setDuplicateTarget({ ...duplicateTarget, [item.id]: event.target.value })}
+                >
+                  <option value="">Choose system</option>
+                  {assets.map((entry) => (
+                    <option key={entry.id} value={entry.id}>{entry.name}</option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
-                className="btn btn-danger"
-                onClick={() => {
-                  if (confirm(`Delete ${item.name}?`)) void removeItem(item.id)
-                }}
-              >
-                Delete
-              </button>
-            </div>
-            <div className="row wrap" style={{ marginTop: 8 }}>
-              <select
-                aria-label={`Duplicate ${item.name} to asset`}
-                value={duplicateTarget[item.id] ?? ''}
-                onChange={(event) => setDuplicateTarget({ ...duplicateTarget, [item.id]: event.target.value })}
-              >
-                <option value="">Duplicate to…</option>
-                {assets.map((entry) => (
-                  <option key={entry.id} value={entry.id}>{entry.name}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="btn"
                 disabled={!duplicateTarget[item.id]}
                 onClick={() => {
                   const targetId = duplicateTarget[item.id]
@@ -211,7 +208,16 @@ export function AssetDetail({ assetId }: { assetId: string }) {
               >
                 Duplicate
               </button>
-            </div>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  if (confirm(`Delete ${item.name}?`)) void removeItem(item.id)
+                }}
+              >
+                Delete
+              </button>
+            </OverflowMenu>
           </section>
         )
       })}

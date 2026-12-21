@@ -34,11 +34,11 @@ describe('IndexedDB persistence', () => {
     const first = await loadSnapshot()
     expect(first.places.map((place) => place.name)).toEqual(['Home', 'Car 1', 'Car 2', 'Shed', 'Yard'])
     expect(first.assets).toHaveLength(7)
-    expect(first.items).toHaveLength(11)
+    expect(first.items).toHaveLength(18)
     expect(await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)).toBe(false)
     const second = await loadSnapshot()
     expect(second.assets).toHaveLength(7)
-    expect(second.items).toHaveLength(11)
+    expect(second.items).toHaveLength(18)
   })
 
   it('keeps a baseline, ignores a backdated log, and clears last service after the last log is deleted', async () => {
@@ -100,7 +100,7 @@ describe('IndexedDB persistence', () => {
     await putLog({
       id: 'log-1',
       assetId: 'seed-hvac',
-      itemId: 'seed-hvac-filter',
+      itemId: 'seed-hvac-filter-1',
       date: '2026-12-21',
       mileage: null,
       workDone: 'Changed filter',

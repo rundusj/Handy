@@ -178,7 +178,10 @@ export async function deleteLog(logId: string): Promise<void> {
   const db = await openDb()
   const tx = db.transaction(['logs', 'photos'], 'readwrite')
   tx.objectStore('logs').delete(logId)
-  for (const photoId of log?.photoIds ?? []) tx.objectStore('photos').delete(photoId)
+  const stillUsed = new Set(snapshot.logs.filter((entry) => entry.id !== logId).flatMap((entry) => entry.photoIds))
+  for (const photoId of log?.photoIds ?? []) {
+    if (!stillUsed.has(photoId)) tx.objectStore('photos').delete(photoId)
+  }
   await txDone(tx)
   db.close()
 }
