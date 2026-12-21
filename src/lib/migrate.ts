@@ -46,6 +46,10 @@ export function migrateAsset(raw: unknown): Asset {
   }
 }
 
+function hasOwn(value: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key)
+}
+
 export function migrateItem(raw: unknown, index = 0): MaintenanceItem {
   const item = (raw ?? {}) as LegacyItem & {
     baselineServiceDate?: string | null
@@ -77,8 +81,12 @@ export function migrateItem(raw: unknown, index = 0): MaintenanceItem {
     timeIntervalMax,
     timeIntervalUnit,
     mileageInterval,
-    baselineServiceDate: item.baselineServiceDate ?? item.lastServiceDate ?? null,
-    baselineServiceMileage: item.baselineServiceMileage ?? item.lastServiceMileage ?? null,
+    baselineServiceDate: hasOwn(item, 'baselineServiceDate')
+      ? (item.baselineServiceDate ?? null)
+      : (item.lastServiceDate ?? null),
+    baselineServiceMileage: hasOwn(item, 'baselineServiceMileage')
+      ? (item.baselineServiceMileage ?? null)
+      : (item.lastServiceMileage ?? null),
     lastServiceDate: item.lastServiceDate ?? item.baselineServiceDate ?? null,
     lastServiceMileage: item.lastServiceMileage ?? item.baselineServiceMileage ?? null,
     parts: String(item.parts ?? ''),

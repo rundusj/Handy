@@ -145,4 +145,63 @@ describe('version 1 import', () => {
     expect(records.items[0]?.lastServiceDate).toBe('2025-06-15')
     expect(records.items[0]?.baselineServiceMileage).toBe(0)
   })
+
+  it('does not turn a logged last-service date into a baseline on reload', () => {
+    const logged = backupToRecords({
+      version: 2,
+      exportedAt: '2026-12-21T00:00:00.000Z',
+      assets: [],
+      items: [
+        {
+          id: 'item-1',
+          assetId: 'asset-1',
+          name: 'Air filter',
+          sortOrder: 0,
+          timeIntervalValue: 3,
+          timeIntervalMax: null,
+          timeIntervalUnit: 'months',
+          mileageInterval: null,
+          baselineServiceDate: null,
+          baselineServiceMileage: null,
+          lastServiceDate: '2026-12-21',
+          lastServiceMileage: null,
+          parts: '',
+          fields: [],
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      logs: [
+        {
+          id: 'log-1',
+          assetId: 'asset-1',
+          itemId: 'item-1',
+          date: '2026-12-21',
+          mileage: null,
+          workDone: 'Changed filter',
+          parts: '',
+          measurements: '',
+          notes: '',
+          cost: null,
+          photoIds: [],
+          createdAt: '2026-12-21T00:00:00.000Z',
+        },
+      ],
+      photos: [],
+    })
+    expect(logged.items[0]?.baselineServiceDate).toBeNull()
+    expect(logged.items[0]?.lastServiceDate).toBe('2026-12-21')
+
+    const afterDelete = backupToRecords({
+      version: 2,
+      exportedAt: '2026-12-21T00:00:00.000Z',
+      assets: [],
+      items: logged.items,
+      logs: [],
+      photos: [],
+    })
+    expect(afterDelete.items[0]?.baselineServiceDate).toBeNull()
+    expect(afterDelete.items[0]?.lastServiceDate).toBeNull()
+  })
 })

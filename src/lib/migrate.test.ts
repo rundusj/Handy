@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { getDueInfo } from './due'
 import { migrateAsset, migrateItem } from './migrate'
+import { applyLastService } from './service'
 
 describe('backup and record migration', () => {
   it('migrates a version 1 time-based item', () => {
@@ -47,5 +49,31 @@ describe('backup and record migration', () => {
     })
     expect(asset.fields).toEqual([])
     expect(asset.specs).toBe('AWD')
+  })
+
+  it('keeps an explicit null baseline after a log date was stored as last service', () => {
+    const stored = {
+      id: 'item-1',
+      assetId: 'asset-1',
+      name: 'Air filter',
+      sortOrder: 0,
+      timeIntervalValue: 3,
+      timeIntervalMax: null,
+      timeIntervalUnit: 'months',
+      mileageInterval: null,
+      baselineServiceDate: null,
+      baselineServiceMileage: null,
+      lastServiceDate: '2026-12-21',
+      lastServiceMileage: null,
+      parts: '',
+      fields: [],
+      notes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    const reloaded = applyLastService(migrateItem(stored), [])
+    expect(reloaded.baselineServiceDate).toBeNull()
+    expect(reloaded.lastServiceDate).toBeNull()
+    expect(getDueInfo(reloaded, undefined, '2026-12-21').status).toBe('not_logged')
   })
 })
