@@ -1,4 +1,4 @@
-export const DATA_VERSION = 3
+export const DATA_VERSION = 4
 
 export type TimeUnit = 'days' | 'months' | 'years'
 
@@ -10,11 +10,19 @@ export interface CustomField {
   value: string
 }
 
+export interface PartLine {
+  id: string
+  name: string
+  partNumber: string
+  quantity: number | null
+}
+
 export interface Place {
   id: string
   name: string
   sortOrder: number
   notes: string
+  fields: CustomField[]
   createdAt: string
   updatedAt: string
 }
@@ -24,6 +32,7 @@ export interface Asset {
   placeId: string
   sortOrder: number
   name: string
+  year: number | null
   type: string
   location: string
   specs: string
@@ -48,6 +57,7 @@ export interface MaintenanceItem {
   lastServiceDate: string | null
   lastServiceMileage: number | null
   parts: string
+  partLines: PartLine[]
   fields: CustomField[]
   notes: string
   createdAt: string

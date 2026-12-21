@@ -7,8 +7,8 @@ The landing screen lists top-level assets. Open one to see its systems, then ope
 Starter assets for Lutz, FL:
 
 - Home: HVAC with 5 example filters in 3 sizes, kitchen RO with 5 example filters, private well, septic system, and smart locks. Part numbers are left blank.
-- Car 1: Tesla Model 3
-- Car 2: Tesla Model Y
+- Car 1: 2022 Tesla Model 3
+- Car 2: 2021 Tesla Model Y
 - Shed and Yard start empty
 
 ## Run locally
@@ -35,7 +35,9 @@ npm run preview
 
 - Create, edit, delete, and reorder top-level assets and the systems inside them
 - Create, edit, and delete systems, including custom types such as pool or generator
-- Data and JSON backups are version 3. Import still reads version 1 and version 2 backups and maps old assets into the hierarchy
+- Add any number of assets, systems, items, custom fields, parts, and service logs
+- Duplicate an item or a whole system with its items
+- Data and JSON backups are version 4. Import still reads version 1, version 2, and version 3 backups and maps old assets into the hierarchy
 - Track maintenance items by time, mileage, or both, whichever comes first
 - Keep custom fields such as filter size, MERV, TDS, PSI, or serial number
 - Add, rename, reorder, and duplicate items

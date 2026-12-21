@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { FieldList, FieldSummary } from '../components/FieldList'
+import { formatPartLines, PartList } from '../components/PartList'
 import { PhotoThumb } from '../components/PhotoThumb'
 import { StatusPill } from '../components/StatusPill'
 import { formatDisplayDate, todayISO } from '../lib/dates'
 import { formatInterval, getDueInfo } from '../lib/due'
 import { duplicateItem, emptyItem } from '../lib/forms'
+import { systemTitle } from '../lib/hierarchy'
 import { useStore } from '../store'
 import type { MaintenanceItem } from '../types'
 import { Breadcrumb } from '../components/Breadcrumb'
@@ -62,12 +64,12 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         parts={[
           { label: 'Assets', hash: '#/' },
           { label: place?.name ?? 'Asset', hash: place ? `#/places/${place.id}` : '#/' },
-          { label: asset.name },
+          { label: systemTitle(asset) },
         ]}
       />
       <div className="page-head">
         <div>
-          <h1>{asset.name}</h1>
+          <h1>{systemTitle(asset)}</h1>
           <p className="lede">
             {labelForType(asset.type)} · {asset.location}
             {asset.currentMileage != null ? ` · ${asset.currentMileage.toLocaleString()} mi` : ''}
@@ -157,7 +159,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
               <span className="muted small">
                 {formatInterval(item)}
                 {size ? ` · ${size}` : ''}
-                {item.parts ? ` · ${item.parts}` : ''}
+                {formatPartLines(item.partLines, item.parts) ? ` · ${formatPartLines(item.partLines, item.parts)}` : ''}
                 {item.lastServiceDate ? ` · last ${formatDisplayDate(item.lastServiceDate)}` : ''}
               </span>
             </button>
@@ -402,14 +404,17 @@ function ItemForm({
         Use a baseline when you know the last service but do not have a log. The effective last service is the newest of this baseline and the item logs.
       </p>
       <FieldList fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} />
-      <div className="field">
-        <label htmlFor="item-parts">Parts</label>
-        <input
-          id="item-parts"
-          value={form.parts}
-          onChange={(event) => setForm({ ...form, parts: event.target.value })}
-        />
-      </div>
+      <PartList parts={form.partLines ?? []} onChange={(partLines) => setForm({ ...form, partLines })} />
+      {form.parts && (form.partLines ?? []).length === 0 ? (
+        <div className="field">
+          <label htmlFor="item-parts">Parts note</label>
+          <input
+            id="item-parts"
+            value={form.parts}
+            onChange={(event) => setForm({ ...form, parts: event.target.value })}
+          />
+        </div>
+      ) : null}
       <div className="field">
         <label htmlFor="item-notes">Notes</label>
         <textarea

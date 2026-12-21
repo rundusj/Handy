@@ -19,7 +19,8 @@
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; }
 body { background: var(--bg); }
-button, input, select, textarea { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; max-width: 100%; }
+.grid-2, .part-row, .stack, .card { min-width: 0; }
 a { color: var(--teal-dark); }
 img { max-width: 100%; }
 
@@ -63,6 +64,8 @@ img { max-width: 100%; }
 .main {
   padding: 24px 24px 96px;
   max-width: 980px;
+  min-width: 0;
+  width: 100%;
 }
 
 .page-head {
@@ -119,7 +122,7 @@ img { max-width: 100%; }
 
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
 .field label { font-size: 0.85rem; color: var(--muted); }
-.field input, .field select, .field textarea {
+.stack input, .stack select, .field input, .field select, .field textarea {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 9px 10px;
@@ -225,6 +228,11 @@ img { max-width: 100%; }
 .overflow-menu button:hover { background: #f3efe6; }
 .overflow-menu .danger { color: var(--red); }
 .overflow-field { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; font-size: 0.85rem; color: var(--muted); }
+.part-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.part-row input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: white; }
+@media (min-width: 801px) {
+  .part-row { grid-template-columns: 1.4fr 1fr 72px auto; }
+}
 .due-summary { margin: 0 0 12px; }
 
 .bottom-nav { display: none; }

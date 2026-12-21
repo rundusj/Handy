@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { todayISO } from '../lib/dates'
 import { countDue } from '../lib/hierarchy'
 import { emptyPlace } from '../lib/forms'
+import { FieldList } from '../components/FieldList'
 import { useStore } from '../store'
 import type { Place } from '../types'
 
@@ -24,7 +25,7 @@ export function PlacesPage() {
       <div className="page-head">
         <div>
           <h1>Assets</h1>
-          <p className="lede">Home, cars, shed, and yard.</p>
+          <p className="lede">Open an asset to see its systems.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setEditing(emptyPlace(places.length))}>
           Add asset
@@ -49,6 +50,11 @@ export function PlacesPage() {
           <div className="field">
             <label htmlFor="place-name">Asset name</label>
             <input id="place-name" value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
+          </div>
+          <FieldList fields={editing.fields ?? []} onChange={(fields) => setEditing({ ...editing, fields })} />
+          <div className="field">
+            <label htmlFor="place-notes">Notes</label>
+            <textarea id="place-notes" value={editing.notes} onChange={(event) => setEditing({ ...editing, notes: event.target.value })} />
           </div>
           <div className="row">
             <button type="submit" className="btn btn-primary">Save asset</button>

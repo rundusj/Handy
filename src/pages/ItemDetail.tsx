@@ -43,9 +43,16 @@ export function ItemDetail({ systemId, itemId }: { systemId: string; itemId: str
       </div>
       <section className="card">
         <StatusPill status={due.status} />
-        <p className="muted small">{due.summary}</p>
+        {due.status !== 'not_logged' ? <p className="muted small">{due.summary}</p> : null}
         {item.lastServiceDate ? <p>Last service: {formatDisplayDate(item.lastServiceDate)}</p> : <p>Not logged yet</p>}
-        {item.parts ? <p>Parts: {item.parts}</p> : null}
+        {(item.partLines ?? []).length === 0 && item.parts ? <p>Parts: {item.parts}</p> : null}
+        {(item.partLines ?? []).filter((part) => part.name || part.partNumber).map((part) => (
+          <p key={part.id} className="small">
+            {part.name || 'Part'}
+            {part.partNumber ? ` · ${part.partNumber}` : ' · part number blank'}
+            {part.quantity != null ? ` · qty ${part.quantity}` : ''}
+          </p>
+        ))}
         {item.fields.filter((field) => field.value).map((field) => (
           <p key={field.id}>{field.name}: {field.value}</p>
         ))}

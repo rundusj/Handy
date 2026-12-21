@@ -2,18 +2,21 @@ import { useMemo, useState } from 'react'
 import { Breadcrumb } from '../components/Breadcrumb'
 import { OverflowMenu } from '../components/OverflowMenu'
 import { todayISO } from '../lib/dates'
-import { countDue } from '../lib/hierarchy'
-import { emptyAsset } from '../lib/forms'
+import { countDue, systemTitle } from '../lib/hierarchy'
+import { duplicateSystem, emptyAsset } from '../lib/forms'
+import { FieldList, FieldSummary } from '../components/FieldList'
 import { useStore } from '../store'
 import type { Asset } from '../types'
 import { AssetForm, labelForType } from './AssetsPage'
 
 export function PlaceDetail({ placeId }: { placeId: string }) {
-  const { places, assets, items, categories, saveAsset, savePlace, savePlaces, removeAsset, removePlace } = useStore()
+  const { places, assets, items, categories, saveAsset, saveItems, savePlace, savePlaces, removeAsset, removePlace } = useStore()
   const place = places.find((entry) => entry.id === placeId)
   const [editing, setEditing] = useState<Asset | null>(null)
   const [editingPlace, setEditingPlace] = useState(false)
   const [placeName, setPlaceName] = useState('')
+  const [placeFields, setPlaceFields] = useState(place?.fields ?? [])
+  const [placeNotes, setPlaceNotes] = useState('')
   const today = todayISO()
 
   const systems = useMemo(
@@ -60,7 +63,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
             Add system
           </button>
           <OverflowMenu label={`More actions for ${place.name}`}>
-            <button type="button" onClick={() => { setPlaceName(place.name); setEditingPlace(true) }}>Edit asset</button>
+            <button type="button" onClick={() => { setPlaceName(place.name); setPlaceFields(place.fields ?? []); setPlaceNotes(place.notes); setEditingPlace(true) }}>Edit asset</button>
             <button type="button" disabled={places[0]?.id === place.id} onClick={() => void movePlace(-1)}>Move up</button>
             <button type="button" disabled={places[places.length - 1]?.id === place.id} onClick={() => void movePlace(1)}>Move down</button>
             <button
@@ -84,18 +87,30 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
           onSubmit={(event) => {
             event.preventDefault()
             if (!placeName.trim()) return
-            void savePlace({ ...place, name: placeName.trim() }).then(() => setEditingPlace(false))
+            void savePlace({ ...place, name: placeName.trim(), fields: placeFields, notes: placeNotes }).then(() => setEditingPlace(false))
           }}
         >
           <div className="field">
             <label htmlFor="edit-place-name">Asset name</label>
             <input id="edit-place-name" value={placeName} onChange={(event) => setPlaceName(event.target.value)} />
           </div>
+          <FieldList fields={placeFields} onChange={setPlaceFields} />
+          <div className="field">
+            <label htmlFor="edit-place-notes">Notes</label>
+            <textarea id="edit-place-notes" value={placeNotes} onChange={(event) => setPlaceNotes(event.target.value)} />
+          </div>
           <div className="row">
             <button type="submit" className="btn btn-primary">Save asset</button>
             <button type="button" className="btn" onClick={() => setEditingPlace(false)}>Cancel</button>
           </div>
         </form>
+      ) : null}
+
+      {(place.fields ?? []).length > 0 || place.notes ? (
+        <section className="card">
+          <FieldSummary fields={place.fields ?? []} />
+          {place.notes ? <p className="small">{place.notes}</p> : null}
+        </section>
       ) : null}
 
       {editing ? (
@@ -118,7 +133,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
         return (
           <section className="card browse-card" key={system.id}>
             <button type="button" className="place-open" onClick={() => { window.location.hash = `#/systems/${system.id}` }}>
-              <strong>{system.name}</strong>
+              <strong>{systemTitle(system)}</strong>
               <span className="muted small">
                 {labelForType(system.type)} · {systemItems.length} item{systemItems.length === 1 ? '' : 's'}
                 {` · ${counts.overdue} overdue · ${counts.dueSoon} due soon`}
@@ -126,6 +141,15 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
             </button>
             <OverflowMenu label={`More actions for ${system.name}`}>
               <button type="button" onClick={() => setEditing(system)}>Edit</button>
+              <button
+                type="button"
+                onClick={() => {
+                  const copy = duplicateSystem(system, items, place.id, systems.length)
+                  void saveAsset(copy.system).then(() => saveItems(copy.items))
+                }}
+              >
+                Duplicate system
+              </button>
               <button type="button" disabled={index === 0} onClick={() => void move(system, -1)}>Move up</button>
               <button type="button" disabled={index === systems.length - 1} onClick={() => void move(system, 1)}>Move down</button>
               <button

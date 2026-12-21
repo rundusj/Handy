@@ -16,12 +16,14 @@ function asset(
   specs: string,
   notes: string,
   fields: CustomField[] = [],
+  year: number | null = null,
 ): Asset {
   return {
     id,
     placeId,
     sortOrder,
     name,
+    year,
     type,
     location: 'Lutz, FL',
     specs,
@@ -59,6 +61,7 @@ function item(
     lastServiceDate: null,
     lastServiceMileage: null,
     parts,
+    partLines: parts ? [{ id: `${id}-part`, name: parts, partNumber: '', quantity: 1 }] : [],
     fields,
     notes,
     createdAt: NOW,
@@ -71,8 +74,8 @@ export function starterData(): { places: Place[]; assets: Asset[]; items: Mainte
     asset('seed-hvac', 'place-home', 0, 'HVAC', 'house', '', 'Five example filters. Edit each size, part, and interval.', [
       field('seed-hvac-merv', 'MERV'),
     ]),
-    asset('seed-model-3', 'place-car-1', 0, 'Tesla Model 3', 'vehicle', 'Tesla Model 3', 'Cabin filter and 12V battery intervals can be edited.'),
-    asset('seed-model-y', 'place-car-2', 0, 'Tesla Model Y', 'vehicle', 'Tesla Model Y', 'Cabin filter and 12V battery intervals can be edited.'),
+    asset('seed-model-3', 'place-car-1', 0, 'Tesla Model 3', 'vehicle', 'Tesla Model 3', 'Cabin filter and 12V battery intervals can be edited.', [], 2022),
+    asset('seed-model-y', 'place-car-2', 0, 'Tesla Model Y', 'vehicle', 'Tesla Model Y', 'Cabin filter and 12V battery intervals can be edited.', [], 2021),
     asset(
       'seed-ro',
       'place-home',

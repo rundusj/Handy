@@ -1,5 +1,6 @@
 import type { Asset, DueStatus, MaintenanceItem, Place } from '../types'
 import { getDueInfo } from './due'
+import { normalizeFields } from './migrate'
 
 const NOW = '2026-01-01T00:00:00.000Z'
 
@@ -12,7 +13,7 @@ export const STARTER_PLACES: Place[] = [
 ]
 
 function place(id: string, name: string, sortOrder: number): Place {
-  return { id, name, sortOrder, notes: '', createdAt: NOW, updatedAt: NOW }
+  return { id, name, sortOrder, notes: '', fields: [], createdAt: NOW, updatedAt: NOW }
 }
 
 export function migratePlace(raw: unknown, index = 0): Place {
@@ -22,6 +23,7 @@ export function migratePlace(raw: unknown, index = 0): Place {
     name: String(place.name ?? 'Untitled asset'),
     sortOrder: place.sortOrder ?? index,
     notes: String(place.notes ?? ''),
+    fields: normalizeFields(place.fields),
     createdAt: String(place.createdAt ?? new Date().toISOString()),
     updatedAt: String(place.updatedAt ?? new Date().toISOString()),
   }
@@ -55,6 +57,28 @@ export function ensureHierarchy(
     return { ...asset, placeId: resolved, sortOrder }
   })
   return { places: nextPlaces, assets: nextAssets, changed }
+}
+
+export function prefillCarYears(assets: Asset[]): { assets: Asset[]; changed: boolean } {
+  let changed = false
+  const next = assets.map((asset) => {
+    if (asset.year != null) return asset
+    const name = asset.name.toLowerCase()
+    const year =
+      asset.id === 'seed-model-3' || (asset.placeId === 'place-car-1' && name.includes('model 3'))
+        ? 2022
+        : asset.id === 'seed-model-y' || (asset.placeId === 'place-car-2' && name.includes('model y'))
+          ? 2021
+          : null
+    if (year == null) return asset
+    changed = true
+    return { ...asset, year }
+  })
+  return { assets: next, changed }
+}
+
+export function systemTitle(asset: Pick<Asset, 'name' | 'year'>): string {
+  return asset.year ? `${asset.year} ${asset.name}` : asset.name
 }
 
 export function countDue(

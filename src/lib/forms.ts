@@ -1,4 +1,4 @@
-import type { Asset, MaintenanceItem } from '../types'
+import type { Asset, MaintenanceItem, PartLine } from '../types'
 import { newId } from './dates'
 
 export function emptyPlace(sortOrder = 0): import('../types').Place {
@@ -8,6 +8,7 @@ export function emptyPlace(sortOrder = 0): import('../types').Place {
     name: '',
     sortOrder,
     notes: '',
+    fields: [],
     createdAt: now,
     updatedAt: now,
   }
@@ -20,6 +21,7 @@ export function emptyAsset(placeId = ''): Asset {
     placeId,
     sortOrder: 0,
     name: '',
+    year: null,
     type: 'house',
     location: 'Lutz, FL',
     specs: '',
@@ -47,11 +49,16 @@ export function emptyItem(assetId: string, sortOrder = 0): MaintenanceItem {
     lastServiceDate: null,
     lastServiceMileage: null,
     parts: '',
+    partLines: [],
     fields: [],
     notes: '',
     createdAt: now,
     updatedAt: now,
   }
+}
+
+export function emptyPart(): PartLine {
+  return { id: newId(), name: '', partNumber: '', quantity: 1 }
 }
 
 export function duplicateItem(item: MaintenanceItem, assetId: string, sortOrder: number): MaintenanceItem {
@@ -66,7 +73,32 @@ export function duplicateItem(item: MaintenanceItem, assetId: string, sortOrder:
     lastServiceDate: null,
     lastServiceMileage: null,
     fields: item.fields.map((field) => ({ ...field, id: newId() })),
+    partLines: (item.partLines ?? []).map((part) => ({ ...part, id: newId() })),
     createdAt: now,
     updatedAt: now,
   }
+}
+
+export function duplicateSystem(
+  system: Asset,
+  items: MaintenanceItem[],
+  placeId: string,
+  sortOrder: number,
+): { system: Asset; items: MaintenanceItem[] } {
+  const now = new Date().toISOString()
+  const nextSystem: Asset = {
+    ...system,
+    id: newId(),
+    placeId,
+    sortOrder,
+    name: `${system.name} copy`,
+    fields: system.fields.map((field) => ({ ...field, id: newId() })),
+    createdAt: now,
+    updatedAt: now,
+  }
+  const nextItems = items
+    .filter((item) => item.assetId === system.id)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((item, index) => duplicateItem(item, nextSystem.id, index))
+  return { system: nextSystem, items: nextItems }
 }

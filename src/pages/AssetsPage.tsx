@@ -168,6 +168,15 @@ export function AssetForm({
       ) : null}
       <div className="grid-2">
         <div className="field">
+          <label htmlFor="asset-year">Year</label>
+          <input
+            id="asset-year"
+            inputMode="numeric"
+            value={form.year ?? ''}
+            onChange={(event) => setForm({ ...form, year: event.target.value ? Number(event.target.value) : null })}
+          />
+        </div>
+        <div className="field">
           <label htmlFor="asset-location">Location</label>
           <input
             id="asset-location"

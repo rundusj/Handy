@@ -3,6 +3,7 @@ import {
   type Asset,
   type CustomField,
   type MaintenanceItem,
+  type PartLine,
   type TimeUnit,
 } from '../types'
 import { newId } from './dates'
@@ -37,6 +38,7 @@ export function migrateAsset(raw: unknown): Asset {
     placeId: String(asset.placeId ?? ''),
     sortOrder: asset.sortOrder ?? 0,
     name: String(asset.name ?? 'Untitled asset'),
+    year: typeof asset.year === 'number' ? asset.year : null,
     type: String(asset.type ?? 'house'),
     location: String(asset.location ?? ''),
     specs: String(asset.specs ?? ''),
@@ -92,11 +94,29 @@ export function migrateItem(raw: unknown, index = 0): MaintenanceItem {
     lastServiceDate: item.lastServiceDate ?? item.baselineServiceDate ?? null,
     lastServiceMileage: item.lastServiceMileage ?? item.baselineServiceMileage ?? null,
     parts: String(item.parts ?? ''),
+    partLines: normalizePartLines(item.partLines, String(item.parts ?? '')),
     fields: normalizeFields(item.fields),
     notes: String(item.notes ?? ''),
     createdAt: String(item.createdAt ?? new Date().toISOString()),
     updatedAt: String(item.updatedAt ?? new Date().toISOString()),
   }
+}
+
+export function normalizePartLines(raw: unknown, legacyParts: string): PartLine[] {
+  if (Array.isArray(raw)) {
+    return raw.map((entry) => {
+      const row = (entry ?? {}) as Partial<PartLine>
+      return {
+        id: row.id || newId(),
+        name: String(row.name ?? ''),
+        partNumber: String(row.partNumber ?? ''),
+        quantity: typeof row.quantity === 'number' ? row.quantity : null,
+      }
+    })
+  }
+  const name = legacyParts.trim()
+  if (!name) return []
+  return [{ id: newId(), name, partNumber: '', quantity: null }]
 }
 
 export function migrateCategories(raw: unknown, assets: Asset[]): string[] {
@@ -107,6 +127,6 @@ export function migrateCategories(raw: unknown, assets: Asset[]): string[] {
 
 export function assertSupportedBackupVersion(version: unknown): number {
   const value = Number(version)
-  if (value === 1 || value === 2 || value === DATA_VERSION) return value
+  if (value === 1 || value === 2 || value === 3 || value === DATA_VERSION) return value
   throw new Error('This file is not a Handy backup Handy can read.')
 }

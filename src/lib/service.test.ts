@@ -18,6 +18,7 @@ function item(overrides: Partial<MaintenanceItem> = {}): MaintenanceItem {
     lastServiceDate: null,
     lastServiceMileage: null,
     parts: '',
+    partLines: [],
     fields: [],
     notes: '',
     createdAt: '2026-01-01T00:00:00.000Z',
