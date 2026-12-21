@@ -1,6 +1,30 @@
 import { describe, expect, it } from 'vitest'
-import type { ServiceLog } from '../types'
-import { deriveLastService, latestLogForItem } from './service'
+import type { MaintenanceItem, ServiceLog } from '../types'
+import { backupToRecords } from './backup'
+import { applyLastService, effectiveLastService, latestLogForItem } from './service'
+
+function item(overrides: Partial<MaintenanceItem> = {}): MaintenanceItem {
+  return {
+    id: 'item-1',
+    assetId: 'asset-1',
+    name: 'Air filter',
+    sortOrder: 0,
+    timeIntervalValue: 3,
+    timeIntervalMax: null,
+    timeIntervalUnit: 'months',
+    mileageInterval: null,
+    baselineServiceDate: null,
+    baselineServiceMileage: null,
+    lastServiceDate: null,
+    lastServiceMileage: null,
+    parts: '',
+    fields: [],
+    notes: '',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  }
+}
 
 function log(overrides: Partial<ServiceLog>): ServiceLog {
   return {
@@ -29,18 +53,96 @@ describe('last service derivation', () => {
       log({ id: 'backdated', date: '2025-12-01', mileage: 11_000 }),
     ]
     expect(latestLogForItem(logs, 'item-1')?.id).toBe('same-day-high')
-    expect(deriveLastService(logs, 'item-1')).toEqual({ date: '2026-03-01', mileage: 14_200 })
+    expect(effectiveLastService(item(), logs)).toEqual({ date: '2026-03-01', mileage: 14_200 })
   })
 
-  it('clears last service when no logs remain', () => {
-    expect(deriveLastService([], 'item-1')).toEqual({ date: null, mileage: null })
+  it('keeps a baseline when there is no log', () => {
+    const baseline = item({
+      baselineServiceDate: '2025-06-15',
+      baselineServiceMileage: 18_000,
+    })
+    expect(effectiveLastService(baseline, [])).toEqual({ date: '2025-06-15', mileage: 18_000 })
   })
 
-  it('ignores a backdated log when a newer log exists', () => {
-    const logs = [
-      log({ id: 'newer', date: '2026-06-01', mileage: 20_000 }),
-      log({ id: 'older', date: '2026-02-01', mileage: 18_000 }),
-    ]
-    expect(deriveLastService(logs, 'item-1')).toEqual({ date: '2026-06-01', mileage: 20_000 })
+  it('keeps a newer baseline when a log is backdated', () => {
+    const baseline = item({ baselineServiceDate: '2026-06-01', baselineServiceMileage: 20_000 })
+    const logs = [log({ id: 'older', date: '2026-02-01', mileage: 18_000 })]
+    expect(effectiveLastService(baseline, logs)).toEqual({ date: '2026-06-01', mileage: 20_000 })
+  })
+
+  it('uses a newer log over an older baseline', () => {
+    const baseline = item({ baselineServiceDate: '2025-06-15', baselineServiceMileage: 12_000 })
+    const logs = [log({ id: 'newer', date: '2026-06-01', mileage: 20_000 })]
+    expect(effectiveLastService(baseline, logs)).toEqual({ date: '2026-06-01', mileage: 20_000 })
+  })
+
+  it('falls back to the next newest log after the latest log is removed', () => {
+    const baseline = item({ baselineServiceDate: '2025-01-01' })
+    const remaining = [log({ id: 'older', date: '2026-02-01', mileage: 18_000 })]
+    expect(effectiveLastService(baseline, remaining)).toEqual({ date: '2026-02-01', mileage: 18_000 })
+  })
+
+  it('falls back to the baseline when the last log is deleted', () => {
+    const baseline = item({
+      baselineServiceDate: '2025-06-15',
+      baselineServiceMileage: 18_000,
+    })
+    expect(effectiveLastService(baseline, [])).toEqual({ date: '2025-06-15', mileage: 18_000 })
+  })
+
+  it('clears last service when neither a log nor a baseline remains', () => {
+    expect(effectiveLastService(item(), [])).toEqual({ date: null, mileage: null })
+  })
+
+  it('does not let applyLastService erase a stored baseline', () => {
+    const stored = item({
+      baselineServiceDate: '2025-06-15',
+      lastServiceDate: '2025-06-15',
+    })
+    expect(applyLastService(stored, []).baselineServiceDate).toBe('2025-06-15')
+    expect(applyLastService(stored, []).lastServiceDate).toBe('2025-06-15')
+  })
+})
+
+describe('version 1 import', () => {
+  it('preserves last-service values when the backup has no logs', () => {
+    const records = backupToRecords({
+      version: 1,
+      exportedAt: '2026-12-21T00:00:00.000Z',
+      assets: [
+        {
+          id: 'asset-1',
+          name: 'HVAC',
+          type: 'house',
+          location: 'Lutz, FL',
+          specs: '',
+          notes: '',
+          currentMileage: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      items: [
+        {
+          id: 'item-1',
+          assetId: 'asset-1',
+          name: 'Air filter',
+          intervalKind: 'time',
+          intervalValue: 3,
+          intervalUnit: 'months',
+          lastServiceDate: '2025-06-15',
+          lastServiceMileage: 0,
+          parts: '',
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      logs: [],
+      photos: [],
+    })
+    expect(records.items[0]?.baselineServiceDate).toBe('2025-06-15')
+    expect(records.items[0]?.lastServiceDate).toBe('2025-06-15')
+    expect(records.items[0]?.baselineServiceMileage).toBe(0)
   })
 })

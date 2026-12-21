@@ -23,6 +23,7 @@ import {
   seedIfEmpty,
 } from './lib/db'
 import { starterData } from './lib/seed'
+import { withBaseline } from './lib/service'
 
 interface HandyStore {
   ready: boolean
@@ -114,7 +115,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const saveItem = useCallback(
     async (item: MaintenanceItem) => {
-      await putItem({ ...item, updatedAt: new Date().toISOString() })
+      const snapshot = await loadSnapshot()
+      await putItem({
+        ...withBaseline(
+          item,
+          { date: item.baselineServiceDate, mileage: item.baselineServiceMileage },
+          snapshot.logs,
+        ),
+        updatedAt: new Date().toISOString(),
+      })
       await refresh()
     },
     [refresh],
@@ -122,8 +131,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const saveItems = useCallback(
     async (nextItems: MaintenanceItem[]) => {
+      const snapshot = await loadSnapshot()
       for (const item of nextItems) {
-        await putItem({ ...item, updatedAt: new Date().toISOString() })
+        await putItem({
+          ...withBaseline(
+            item,
+            { date: item.baselineServiceDate, mileage: item.baselineServiceMileage },
+            snapshot.logs,
+          ),
+          updatedAt: new Date().toISOString(),
+        })
       }
       await refresh()
     },

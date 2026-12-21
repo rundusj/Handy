@@ -48,6 +48,8 @@ function item(
     timeIntervalMax,
     timeIntervalUnit,
     mileageInterval: null,
+    baselineServiceDate: null,
+    baselineServiceMileage: null,
     lastServiceDate: null,
     lastServiceMileage: null,
     parts: '',

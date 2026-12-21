@@ -47,7 +47,10 @@ export function migrateAsset(raw: unknown): Asset {
 }
 
 export function migrateItem(raw: unknown, index = 0): MaintenanceItem {
-  const item = (raw ?? {}) as LegacyItem
+  const item = (raw ?? {}) as LegacyItem & {
+    baselineServiceDate?: string | null
+    baselineServiceMileage?: number | null
+  }
   const legacyKind = item.intervalKind
   const hasNewIntervals =
     item.timeIntervalValue != null || item.mileageInterval != null || item.timeIntervalUnit != null
@@ -74,8 +77,10 @@ export function migrateItem(raw: unknown, index = 0): MaintenanceItem {
     timeIntervalMax,
     timeIntervalUnit,
     mileageInterval,
-    lastServiceDate: item.lastServiceDate ?? null,
-    lastServiceMileage: item.lastServiceMileage ?? null,
+    baselineServiceDate: item.baselineServiceDate ?? item.lastServiceDate ?? null,
+    baselineServiceMileage: item.baselineServiceMileage ?? item.lastServiceMileage ?? null,
+    lastServiceDate: item.lastServiceDate ?? item.baselineServiceDate ?? null,
+    lastServiceMileage: item.lastServiceMileage ?? item.baselineServiceMileage ?? null,
     parts: String(item.parts ?? ''),
     fields: normalizeFields(item.fields),
     notes: String(item.notes ?? ''),

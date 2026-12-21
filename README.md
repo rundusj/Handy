@@ -37,6 +37,7 @@ npm run preview
 - Track maintenance items by time, mileage, or both, whichever comes first
 - Keep custom fields such as filter size, MERV, TDS, PSI, or serial number
 - Add, rename, reorder, and duplicate items
+- Record a baseline last-service date and mileage on an item when there is no log
 - Log service with date, mileage, parts, measurements, notes, cost, and photos
 - See items that are not logged yet, overdue, due soon (14 days or 500 miles), and upcoming
 - Quick-add from a sentence, or attach a camera/file photo

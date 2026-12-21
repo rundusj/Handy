@@ -13,6 +13,8 @@ function item(overrides: Partial<MaintenanceItem> = {}): MaintenanceItem {
     timeIntervalMax: null,
     timeIntervalUnit: 'days',
     mileageInterval: null,
+    baselineServiceDate: '2026-01-01',
+    baselineServiceMileage: null,
     lastServiceDate: '2026-01-01',
     lastServiceMileage: null,
     parts: '',
@@ -112,7 +114,7 @@ describe('time-based due status', () => {
   })
 
   it('treats a never-logged time item as not logged yet', () => {
-    const info = getDueInfo(item({ lastServiceDate: null }), undefined, '2026-12-21')
+    const info = getDueInfo(item({ lastServiceDate: null, baselineServiceDate: null }), undefined, '2026-12-21')
     expect(info.status).toBe('not_logged')
     expect(info.neverLogged).toBe(true)
   })

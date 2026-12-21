@@ -32,6 +32,8 @@ export interface MaintenanceItem {
   timeIntervalMax: number | null
   timeIntervalUnit: TimeUnit | null
   mileageInterval: number | null
+  baselineServiceDate: string | null
+  baselineServiceMileage: number | null
   lastServiceDate: string | null
   lastServiceMileage: number | null
   parts: string

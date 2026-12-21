@@ -73,7 +73,10 @@ export async function loadSnapshot(): Promise<HandySnapshot> {
     seeded: Boolean(seededRow?.value),
   }
 
-  if (versionRow?.value !== DATA_VERSION || rawItems.some((item) => !('timeIntervalValue' in (item as object)))) {
+  if (
+    versionRow?.value !== DATA_VERSION ||
+    rawItems.some((item) => !('timeIntervalValue' in (item as object)) || !('baselineServiceDate' in (item as object)))
+  ) {
     await persistMigrated(snapshot)
   }
   return snapshot

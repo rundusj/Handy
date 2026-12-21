@@ -354,24 +354,34 @@ function ItemForm({
       ) : null}
       <div className="grid-2">
         <div className="field">
-          <label htmlFor="item-last-date">Last service date</label>
+          <label htmlFor="item-last-date">Baseline last service date</label>
           <input
             id="item-last-date"
+            data-testid="baseline-date"
             type="date"
-            value={form.lastServiceDate ?? ''}
-            readOnly
+            value={form.baselineServiceDate ?? ''}
+            onChange={(event) => setForm({ ...form, baselineServiceDate: event.target.value || null })}
           />
         </div>
         <div className="field">
-          <label htmlFor="item-last-miles">Last service mileage</label>
+          <label htmlFor="item-last-miles">Baseline last service mileage</label>
           <input
             id="item-last-miles"
+            data-testid="baseline-mileage"
             inputMode="numeric"
-            value={form.lastServiceMileage ?? ''}
-            readOnly
+            value={form.baselineServiceMileage ?? ''}
+            onChange={(event) =>
+              setForm({
+                ...form,
+                baselineServiceMileage: event.target.value ? Number(event.target.value) : null,
+              })
+            }
           />
         </div>
       </div>
+      <p className="muted small">
+        Use a baseline when you know the last service but do not have a log. The effective last service is the newest of this baseline and the item logs.
+      </p>
       <FieldList fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} />
       <div className="field">
         <label htmlFor="item-parts">Parts</label>
