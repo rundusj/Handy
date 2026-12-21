@@ -44,7 +44,7 @@ export function ItemDetail({ systemId, itemId }: { systemId: string; itemId: str
       <section className="card">
         <StatusPill status={due.status} />
         {due.status !== 'not_logged' ? <p className="muted small">{due.summary}</p> : null}
-        {item.lastServiceDate ? <p>Last service: {formatDisplayDate(item.lastServiceDate)}</p> : <p>Not logged yet</p>}
+        {item.lastServiceDate ? <p>Last service: {formatDisplayDate(item.lastServiceDate)}</p> : null}
         {(item.partLines ?? []).length === 0 && item.parts ? <p>Parts: {item.parts}</p> : null}
         {(item.partLines ?? []).filter((part) => part.name || part.partNumber).map((part) => (
           <p key={part.id} className="small">
