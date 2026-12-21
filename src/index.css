@@ -140,6 +140,10 @@ img { max-width: 100%; }
 .pill-overdue { background: #f8d7d3; color: var(--red); }
 .pill-due_soon { background: #f8e3c4; color: var(--amber); }
 .pill-upcoming { background: #d7eadc; color: var(--green); }
+.pill-not_logged { background: #e4e0f4; color: #4b3f8a; }
+
+.field-summary { margin: 8px 0; padding-left: 18px; }
+.field-summary li { margin: 2px 0; }
 
 .due-item, .asset-link, .log-item {
   display: block;

@@ -1,22 +1,27 @@
 import { useMemo, useState } from 'react'
+import { FieldList, FieldSummary } from '../components/FieldList'
 import { PhotoThumb } from '../components/PhotoThumb'
 import { StatusPill } from '../components/StatusPill'
 import { formatDisplayDate, todayISO } from '../lib/dates'
 import { formatInterval, getDueInfo } from '../lib/due'
-import { emptyItem } from '../lib/forms'
+import { duplicateItem, emptyItem } from '../lib/forms'
 import { useStore } from '../store'
 import type { MaintenanceItem } from '../types'
-import { AssetForm } from './AssetsPage'
+import { AssetForm, labelForType } from './AssetsPage'
 
 export function AssetDetail({ assetId }: { assetId: string }) {
-  const { assets, items, logs, photos, saveAsset, removeAsset, saveItem, removeItem } = useStore()
+  const { assets, items, logs, photos, categories, saveAsset, removeAsset, saveItem, saveItems, removeItem } = useStore()
   const asset = assets.find((entry) => entry.id === assetId)
   const [editingAsset, setEditingAsset] = useState(false)
   const [editingItem, setEditingItem] = useState<MaintenanceItem | null>(null)
+  const [duplicateTarget, setDuplicateTarget] = useState<Record<string, string>>({})
   const today = todayISO()
 
   const assetItems = useMemo(
-    () => items.filter((item) => item.assetId === assetId),
+    () =>
+      items
+        .filter((item) => item.assetId === assetId)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
     [items, assetId],
   )
   const assetLogs = useMemo(
@@ -38,13 +43,23 @@ export function AssetDetail({ assetId }: { assetId: string }) {
     )
   }
 
+  async function moveItem(item: MaintenanceItem, direction: -1 | 1) {
+    const index = assetItems.findIndex((entry) => entry.id === item.id)
+    const swap = assetItems[index + direction]
+    if (!swap) return
+    await saveItems([
+      { ...item, sortOrder: swap.sortOrder },
+      { ...swap, sortOrder: item.sortOrder },
+    ])
+  }
+
   return (
     <div>
       <div className="page-head">
         <div>
           <h1>{asset.name}</h1>
           <p className="lede">
-            {asset.type === 'vehicle' ? 'Vehicle' : 'House system'} · {asset.location}
+            {labelForType(asset.type)} · {asset.location}
             {asset.currentMileage != null ? ` · ${asset.currentMileage.toLocaleString()} mi` : ''}
           </p>
         </div>
@@ -66,6 +81,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
       {editingAsset ? (
         <AssetForm
           asset={asset}
+          categories={categories}
           onCancel={() => setEditingAsset(false)}
           onSave={async (next) => {
             await saveAsset(next)
@@ -74,7 +90,8 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         />
       ) : (
         <section className="card">
-          <p><strong>Specs:</strong> {asset.specs || '—'}</p>
+          <FieldSummary fields={asset.fields} />
+          {asset.specs ? <p><strong>Other specs:</strong> {asset.specs}</p> : null}
           <p><strong>Notes:</strong> {asset.notes || '—'}</p>
           <button
             type="button"
@@ -94,7 +111,11 @@ export function AssetDetail({ assetId }: { assetId: string }) {
 
       <div className="section-title">
         <h2>Maintenance items</h2>
-        <button type="button" className="btn" onClick={() => setEditingItem(emptyItem(asset.id))}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setEditingItem(emptyItem(asset.id, assetItems.length))}
+        >
           Add item
         </button>
       </div>
@@ -110,7 +131,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         />
       ) : null}
 
-      {assetItems.map((item) => {
+      {assetItems.map((item, index) => {
         const due = getDueInfo(item, asset, today)
         return (
           <section className="card" key={item.id}>
@@ -123,10 +144,13 @@ export function AssetDetail({ assetId }: { assetId: string }) {
               {item.lastServiceDate ? ` · last ${formatDisplayDate(item.lastServiceDate)}` : ''}
               {item.lastServiceMileage != null ? ` · ${item.lastServiceMileage.toLocaleString()} mi` : ''}
             </p>
+            <FieldSummary fields={item.fields} />
             {item.parts ? <p className="small">Parts: {item.parts}</p> : null}
             {item.notes ? <p className="small">{item.notes}</p> : null}
             <div className="row wrap">
-              <button type="button" className="btn" onClick={() => setEditingItem(item)}>Edit item</button>
+              <button type="button" className="btn" onClick={() => setEditingItem(item)}>Rename / edit</button>
+              <button type="button" className="btn" disabled={index === 0} onClick={() => void moveItem(item, -1)}>Up</button>
+              <button type="button" className="btn" disabled={index === assetItems.length - 1} onClick={() => void moveItem(item, 1)}>Down</button>
               <button
                 type="button"
                 className="btn"
@@ -148,6 +172,31 @@ export function AssetDetail({ assetId }: { assetId: string }) {
                 }}
               >
                 Delete
+              </button>
+            </div>
+            <div className="row wrap" style={{ marginTop: 8 }}>
+              <select
+                aria-label={`Duplicate ${item.name} to asset`}
+                value={duplicateTarget[item.id] ?? ''}
+                onChange={(event) => setDuplicateTarget({ ...duplicateTarget, [item.id]: event.target.value })}
+              >
+                <option value="">Duplicate to…</option>
+                {assets.map((entry) => (
+                  <option key={entry.id} value={entry.id}>{entry.name}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn"
+                disabled={!duplicateTarget[item.id]}
+                onClick={() => {
+                  const targetId = duplicateTarget[item.id]
+                  if (!targetId) return
+                  const nextOrder = items.filter((entry) => entry.assetId === targetId).length
+                  void saveItem(duplicateItem(item, targetId, nextOrder))
+                }}
+              >
+                Duplicate
               </button>
             </div>
           </section>
@@ -198,6 +247,8 @@ function ItemForm({
   onCancel: () => void
 }) {
   const [form, setForm] = useState(item)
+  const timeOn = form.timeIntervalValue != null
+  const milesOn = form.mileageInterval != null
 
   return (
     <form
@@ -205,11 +256,8 @@ function ItemForm({
       onSubmit={(event) => {
         event.preventDefault()
         if (!form.name.trim()) return
-        void onSave({
-          ...form,
-          name: form.name.trim(),
-          intervalUnit: form.intervalKind === 'mileage' ? 'miles' : form.intervalUnit === 'miles' ? 'months' : form.intervalUnit,
-        })
+        if (!timeOn && !milesOn) return
+        void onSave({ ...form, name: form.name.trim() })
       }}
     >
       <div className="field">
@@ -221,46 +269,40 @@ function ItemForm({
           required
         />
       </div>
-      <div className="grid-2">
-        <div className="field">
-          <label htmlFor="item-kind">Interval type</label>
-          <select
-            id="item-kind"
-            value={form.intervalKind}
-            onChange={(event) => {
-              const intervalKind = event.target.value as MaintenanceItem['intervalKind']
-              setForm({
-                ...form,
-                intervalKind,
-                intervalUnit: intervalKind === 'mileage' ? 'miles' : 'months',
-                intervalMax: intervalKind === 'mileage' ? null : form.intervalMax,
-              })
-            }}
-          >
-            <option value="time">Time</option>
-            <option value="mileage">Mileage</option>
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="item-interval">Interval</label>
-          <input
-            id="item-interval"
-            type="number"
-            min={1}
-            value={form.intervalValue}
-            onChange={(event) => setForm({ ...form, intervalValue: Number(event.target.value) })}
-          />
-        </div>
-      </div>
-      {form.intervalKind === 'time' ? (
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={timeOn}
+          onChange={(event) =>
+            setForm({
+              ...form,
+              timeIntervalValue: event.target.checked ? (form.timeIntervalValue ?? 6) : null,
+              timeIntervalUnit: event.target.checked ? (form.timeIntervalUnit ?? 'months') : null,
+              timeIntervalMax: event.target.checked ? form.timeIntervalMax : null,
+            })
+          }
+        />
+        Time interval
+      </label>
+      {timeOn ? (
         <div className="grid-2">
+          <div className="field">
+            <label htmlFor="item-interval">Every</label>
+            <input
+              id="item-interval"
+              type="number"
+              min={1}
+              value={form.timeIntervalValue ?? 1}
+              onChange={(event) => setForm({ ...form, timeIntervalValue: Number(event.target.value) })}
+            />
+          </div>
           <div className="field">
             <label htmlFor="item-unit">Unit</label>
             <select
               id="item-unit"
-              value={form.intervalUnit}
+              value={form.timeIntervalUnit ?? 'months'}
               onChange={(event) =>
-                setForm({ ...form, intervalUnit: event.target.value as MaintenanceItem['intervalUnit'] })
+                setForm({ ...form, timeIntervalUnit: event.target.value as MaintenanceItem['timeIntervalUnit'] })
               }
             >
               <option value="days">Days</option>
@@ -274,15 +316,40 @@ function ItemForm({
               id="item-max"
               type="number"
               min={1}
-              value={form.intervalMax ?? ''}
+              value={form.timeIntervalMax ?? ''}
               onChange={(event) =>
                 setForm({
                   ...form,
-                  intervalMax: event.target.value ? Number(event.target.value) : null,
+                  timeIntervalMax: event.target.value ? Number(event.target.value) : null,
                 })
               }
             />
           </div>
+        </div>
+      ) : null}
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={milesOn}
+          onChange={(event) =>
+            setForm({
+              ...form,
+              mileageInterval: event.target.checked ? (form.mileageInterval ?? 5000) : null,
+            })
+          }
+        />
+        Mileage interval
+      </label>
+      {milesOn ? (
+        <div className="field">
+          <label htmlFor="item-miles">Every miles</label>
+          <input
+            id="item-miles"
+            type="number"
+            min={1}
+            value={form.mileageInterval ?? 5000}
+            onChange={(event) => setForm({ ...form, mileageInterval: Number(event.target.value) })}
+          />
         </div>
       ) : null}
       <div className="grid-2">
@@ -292,7 +359,7 @@ function ItemForm({
             id="item-last-date"
             type="date"
             value={form.lastServiceDate ?? ''}
-            onChange={(event) => setForm({ ...form, lastServiceDate: event.target.value || null })}
+            readOnly
           />
         </div>
         <div className="field">
@@ -301,15 +368,11 @@ function ItemForm({
             id="item-last-miles"
             inputMode="numeric"
             value={form.lastServiceMileage ?? ''}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                lastServiceMileage: event.target.value ? Number(event.target.value) : null,
-              })
-            }
+            readOnly
           />
         </div>
       </div>
+      <FieldList fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} />
       <div className="field">
         <label htmlFor="item-parts">Parts</label>
         <input

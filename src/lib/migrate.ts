@@ -1,0 +1,97 @@
+import {
+  DATA_VERSION,
+  type Asset,
+  type CustomField,
+  type MaintenanceItem,
+  type TimeUnit,
+} from '../types'
+import { newId } from './dates'
+
+export const DEFAULT_CATEGORIES = ['house', 'vehicle']
+
+type LegacyItem = Partial<MaintenanceItem> & {
+  intervalKind?: 'time' | 'mileage'
+  intervalValue?: number
+  intervalMax?: number | null
+  intervalUnit?: TimeUnit | 'miles'
+}
+
+export function normalizeFields(fields: unknown): CustomField[] {
+  if (!Array.isArray(fields)) return []
+  return fields
+    .map((field) => {
+      const row = field as Partial<CustomField>
+      return {
+        id: row.id || newId(),
+        name: String(row.name ?? ''),
+        value: String(row.value ?? ''),
+      }
+    })
+    .filter((field) => field.name || field.value)
+}
+
+export function migrateAsset(raw: unknown): Asset {
+  const asset = (raw ?? {}) as Partial<Asset>
+  return {
+    id: String(asset.id ?? newId()),
+    name: String(asset.name ?? 'Untitled asset'),
+    type: String(asset.type ?? 'house'),
+    location: String(asset.location ?? ''),
+    specs: String(asset.specs ?? ''),
+    fields: normalizeFields(asset.fields),
+    notes: String(asset.notes ?? ''),
+    currentMileage: asset.currentMileage ?? null,
+    createdAt: String(asset.createdAt ?? new Date().toISOString()),
+    updatedAt: String(asset.updatedAt ?? new Date().toISOString()),
+  }
+}
+
+export function migrateItem(raw: unknown, index = 0): MaintenanceItem {
+  const item = (raw ?? {}) as LegacyItem
+  const legacyKind = item.intervalKind
+  const hasNewIntervals =
+    item.timeIntervalValue != null || item.mileageInterval != null || item.timeIntervalUnit != null
+
+  let timeIntervalValue = item.timeIntervalValue ?? null
+  let timeIntervalMax = item.timeIntervalMax ?? null
+  let timeIntervalUnit = item.timeIntervalUnit ?? null
+  let mileageInterval = item.mileageInterval ?? null
+
+  if (!hasNewIntervals && legacyKind === 'mileage') {
+    mileageInterval = item.intervalValue ?? null
+  } else if (!hasNewIntervals) {
+    timeIntervalValue = item.intervalValue ?? 6
+    timeIntervalMax = item.intervalMax ?? null
+    timeIntervalUnit = item.intervalUnit === 'miles' ? 'months' : (item.intervalUnit ?? 'months')
+  }
+
+  return {
+    id: String(item.id ?? newId()),
+    assetId: String(item.assetId ?? ''),
+    name: String(item.name ?? 'Untitled item'),
+    sortOrder: item.sortOrder ?? index,
+    timeIntervalValue,
+    timeIntervalMax,
+    timeIntervalUnit,
+    mileageInterval,
+    lastServiceDate: item.lastServiceDate ?? null,
+    lastServiceMileage: item.lastServiceMileage ?? null,
+    parts: String(item.parts ?? ''),
+    fields: normalizeFields(item.fields),
+    notes: String(item.notes ?? ''),
+    createdAt: String(item.createdAt ?? new Date().toISOString()),
+    updatedAt: String(item.updatedAt ?? new Date().toISOString()),
+  }
+}
+
+export function migrateCategories(raw: unknown, assets: Asset[]): string[] {
+  const fromAssets = assets.map((asset) => asset.type).filter(Boolean)
+  const incoming = Array.isArray(raw) ? raw.map(String) : []
+  return [...new Set([...DEFAULT_CATEGORIES, ...incoming, ...fromAssets])]
+}
+
+export function assertSupportedBackupVersion(version: unknown): number {
+  const value = Number(version)
+  if (value === 1 || value === DATA_VERSION) return value
+  throw new Error('This file is not a Handy backup Handy can read.')
+}

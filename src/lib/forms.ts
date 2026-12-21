@@ -9,6 +9,7 @@ export function emptyAsset(): Asset {
     type: 'house',
     location: 'Lutz, FL',
     specs: '',
+    fields: [],
     notes: '',
     currentMileage: null,
     createdAt: now,
@@ -16,20 +17,37 @@ export function emptyAsset(): Asset {
   }
 }
 
-export function emptyItem(assetId: string): MaintenanceItem {
+export function emptyItem(assetId: string, sortOrder = 0): MaintenanceItem {
   const now = new Date().toISOString()
   return {
     id: newId(),
     assetId,
     name: '',
-    intervalKind: 'time',
-    intervalValue: 6,
-    intervalMax: null,
-    intervalUnit: 'months',
+    sortOrder,
+    timeIntervalValue: 6,
+    timeIntervalMax: null,
+    timeIntervalUnit: 'months',
+    mileageInterval: null,
     lastServiceDate: null,
     lastServiceMileage: null,
     parts: '',
+    fields: [],
     notes: '',
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function duplicateItem(item: MaintenanceItem, assetId: string, sortOrder: number): MaintenanceItem {
+  const now = new Date().toISOString()
+  return {
+    ...item,
+    id: newId(),
+    assetId,
+    sortOrder,
+    lastServiceDate: null,
+    lastServiceMileage: null,
+    fields: item.fields.map((field) => ({ ...field, id: newId() })),
     createdAt: now,
     updatedAt: now,
   }

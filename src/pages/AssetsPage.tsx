@@ -1,27 +1,45 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { FieldList } from '../components/FieldList'
 import { emptyAsset } from '../lib/forms'
 import { useStore } from '../store'
 import type { Asset } from '../types'
 
 export function AssetsPage() {
-  const { assets, saveAsset } = useStore()
+  const { assets, categories, saveAsset } = useStore()
   const [editing, setEditing] = useState<Asset | null>(null)
+  const [filter, setFilter] = useState('all')
+
+  const visible = useMemo(
+    () => assets.filter((asset) => filter === 'all' || asset.type === filter),
+    [assets, filter],
+  )
 
   return (
     <div>
       <div className="page-head">
         <div>
           <h1>Assets</h1>
-          <p className="lede">House systems and vehicles.</p>
+          <p className="lede">House systems, vehicles, and anything else you maintain.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setEditing(emptyAsset())}>
           New asset
         </button>
       </div>
 
+      <div className="field">
+        <label htmlFor="asset-filter">Filter by type</label>
+        <select id="asset-filter" value={filter} onChange={(event) => setFilter(event.target.value)}>
+          <option value="all">All types</option>
+          {categories.map((category) => (
+            <option key={category} value={category}>{labelForType(category)}</option>
+          ))}
+        </select>
+      </div>
+
       {editing ? (
         <AssetForm
           asset={editing}
+          categories={categories}
           onCancel={() => setEditing(null)}
           onSave={async (asset) => {
             await saveAsset(asset)
@@ -32,7 +50,7 @@ export function AssetsPage() {
       ) : null}
 
       <div className="asset-grid">
-        {assets.map((asset) => (
+        {visible.map((asset) => (
           <button
             key={asset.id}
             type="button"
@@ -43,7 +61,7 @@ export function AssetsPage() {
           >
             <strong>{asset.name}</strong>
             <div className="muted small">
-              {asset.type === 'vehicle' ? 'Vehicle' : 'House'} · {asset.location}
+              {labelForType(asset.type)} · {asset.location}
             </div>
             {asset.currentMileage != null ? (
               <div className="small">{asset.currentMileage.toLocaleString()} mi</div>
@@ -55,16 +73,28 @@ export function AssetsPage() {
   )
 }
 
+export function labelForType(type: string): string {
+  if (type === 'house') return 'House'
+  if (type === 'vehicle') return 'Vehicle'
+  return type
+}
+
 export function AssetForm({
   asset,
+  categories,
   onSave,
   onCancel,
 }: {
   asset: Asset
+  categories: string[]
   onSave: (asset: Asset) => Promise<void>
   onCancel: () => void
 }) {
   const [form, setForm] = useState(asset)
+  const [addingType, setAddingType] = useState(!categories.includes(asset.type))
+  const [customType, setCustomType] = useState(
+    categories.includes(asset.type) ? '' : asset.type,
+  )
 
   return (
     <form
@@ -72,7 +102,8 @@ export function AssetForm({
       onSubmit={(event) => {
         event.preventDefault()
         if (!form.name.trim()) return
-        void onSave({ ...form, name: form.name.trim() })
+        const type = (addingType ? customType : form.type).trim() || 'house'
+        void onSave({ ...form, name: form.name.trim(), type })
       }}
     >
       <div className="grid-2">
@@ -89,14 +120,36 @@ export function AssetForm({
           <label htmlFor="asset-type">Type</label>
           <select
             id="asset-type"
-            value={form.type}
-            onChange={(event) => setForm({ ...form, type: event.target.value as Asset['type'] })}
+            value={addingType ? '__custom__' : form.type}
+            onChange={(event) => {
+              if (event.target.value === '__custom__') {
+                setAddingType(true)
+                setCustomType('')
+              } else {
+                setAddingType(false)
+                setCustomType('')
+                setForm({ ...form, type: event.target.value })
+              }
+            }}
           >
-            <option value="house">House system</option>
-            <option value="vehicle">Vehicle</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>{labelForType(category)}</option>
+            ))}
+            <option value="__custom__">Add a type…</option>
           </select>
         </div>
       </div>
+      {addingType ? (
+        <div className="field">
+          <label htmlFor="asset-custom-type">New type</label>
+          <input
+            id="asset-custom-type"
+            placeholder="pool, generator, appliance…"
+            value={customType}
+            onChange={(event) => setCustomType(event.target.value)}
+          />
+        </div>
+      ) : null}
       <div className="grid-2">
         <div className="field">
           <label htmlFor="asset-location">Location</label>
@@ -121,8 +174,9 @@ export function AssetForm({
           />
         </div>
       </div>
+      <FieldList fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} />
       <div className="field">
-        <label htmlFor="asset-specs">Specs / measurements</label>
+        <label htmlFor="asset-specs">Other specs</label>
         <textarea
           id="asset-specs"
           value={form.specs}

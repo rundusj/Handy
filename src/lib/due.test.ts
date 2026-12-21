@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Asset, MaintenanceItem } from '../types'
+import { addInterval } from './dates'
 import { getDueInfo } from './due'
 
 function item(overrides: Partial<MaintenanceItem> = {}): MaintenanceItem {
@@ -7,13 +8,15 @@ function item(overrides: Partial<MaintenanceItem> = {}): MaintenanceItem {
     id: 'item-1',
     assetId: 'asset-1',
     name: 'Air filter',
-    intervalKind: 'time',
-    intervalValue: 30,
-    intervalMax: null,
-    intervalUnit: 'days',
+    sortOrder: 0,
+    timeIntervalValue: 30,
+    timeIntervalMax: null,
+    timeIntervalUnit: 'days',
+    mileageInterval: null,
     lastServiceDate: '2026-01-01',
     lastServiceMileage: null,
     parts: '',
+    fields: [],
     notes: '',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -28,6 +31,7 @@ function vehicle(overrides: Partial<Asset> = {}): Asset {
     type: 'vehicle',
     location: 'Lutz, FL',
     specs: '',
+    fields: [],
     notes: '',
     currentMileage: 20_000,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -65,7 +69,7 @@ describe('time-based due status', () => {
 
   it('supports month intervals', () => {
     const info = getDueInfo(
-      item({ intervalValue: 1, intervalUnit: 'months', lastServiceDate: '2026-01-15' }),
+      item({ timeIntervalValue: 1, timeIntervalUnit: 'months', lastServiceDate: '2026-01-15' }),
       undefined,
       '2026-02-20',
     )
@@ -75,7 +79,7 @@ describe('time-based due status', () => {
 
   it('supports year intervals that are still upcoming', () => {
     const info = getDueInfo(
-      item({ intervalValue: 1, intervalUnit: 'years', lastServiceDate: '2026-06-01' }),
+      item({ timeIntervalValue: 1, timeIntervalUnit: 'years', lastServiceDate: '2026-06-01' }),
       undefined,
       '2026-12-21',
     )
@@ -85,7 +89,7 @@ describe('time-based due status', () => {
 
   it('marks a year interval due soon within 14 days', () => {
     const info = getDueInfo(
-      item({ intervalValue: 1, intervalUnit: 'years', lastServiceDate: '2025-12-28' }),
+      item({ timeIntervalValue: 1, timeIntervalUnit: 'years', lastServiceDate: '2025-12-28' }),
       undefined,
       '2026-12-21',
     )
@@ -96,9 +100,9 @@ describe('time-based due status', () => {
 
   it('uses the end of a range as the deadline and the start as due soon', () => {
     const filter = item({
-      intervalValue: 1,
-      intervalMax: 3,
-      intervalUnit: 'months',
+      timeIntervalValue: 1,
+      timeIntervalMax: 3,
+      timeIntervalUnit: 'months',
       lastServiceDate: '2026-01-01',
     })
     expect(getDueInfo(filter, undefined, '2026-01-15').status).toBe('upcoming')
@@ -107,18 +111,18 @@ describe('time-based due status', () => {
     expect(getDueInfo(filter, undefined, '2026-04-02').dueDate).toBe('2026-04-01')
   })
 
-  it('treats a never-logged time item as overdue', () => {
+  it('treats a never-logged time item as not logged yet', () => {
     const info = getDueInfo(item({ lastServiceDate: null }), undefined, '2026-12-21')
-    expect(info.status).toBe('overdue')
+    expect(info.status).toBe('not_logged')
     expect(info.neverLogged).toBe(true)
   })
 })
 
 describe('mileage-based due status', () => {
   const mileageItem = item({
-    intervalKind: 'mileage',
-    intervalValue: 5000,
-    intervalUnit: 'miles',
+    timeIntervalValue: null,
+    timeIntervalUnit: null,
+    mileageInterval: 5000,
     lastServiceDate: '2026-01-01',
     lastServiceMileage: 10_000,
   })
@@ -148,13 +152,52 @@ describe('mileage-based due status', () => {
     expect(info.milesRemaining).toBe(0)
   })
 
-  it('treats a never-logged mileage item as overdue', () => {
+  it('treats a never-logged mileage item as not logged yet', () => {
     const info = getDueInfo(
       { ...mileageItem, lastServiceMileage: null },
       vehicle(),
       '2026-12-21',
     )
-    expect(info.status).toBe('overdue')
+    expect(info.status).toBe('not_logged')
     expect(info.neverLogged).toBe(true)
+  })
+})
+
+describe('combined time and mileage intervals', () => {
+  const both = item({
+    timeIntervalValue: 12,
+    timeIntervalUnit: 'months',
+    mileageInterval: 5000,
+    lastServiceDate: '2026-01-01',
+    lastServiceMileage: 10_000,
+  })
+
+  it('uses mileage when that limit is reached first', () => {
+    const info = getDueInfo(both, vehicle({ currentMileage: 15_100 }), '2026-03-01')
+    expect(info.status).toBe('overdue')
+    expect(info.milesRemaining).toBe(-100)
+  })
+
+  it('uses time when that limit is reached first', () => {
+    const info = getDueInfo(both, vehicle({ currentMileage: 11_000 }), '2027-01-10')
+    expect(info.status).toBe('overdue')
+    expect(info.dueDate).toBe('2027-01-01')
+  })
+
+  it('is due soon when either interval is inside its soon window', () => {
+    const info = getDueInfo(both, vehicle({ currentMileage: 14_700 }), '2026-03-01')
+    expect(info.status).toBe('due_soon')
+    expect(info.milesRemaining).toBe(300)
+  })
+})
+
+describe('month and year clamping', () => {
+  it('clamps Jan 31 plus one month to the last day of February', () => {
+    expect(addInterval('2026-01-31', 1, 'months')).toBe('2026-02-28')
+    expect(addInterval('2024-01-31', 1, 'months')).toBe('2024-02-29')
+  })
+
+  it('clamps Feb 29 plus one year to Feb 28 in a non-leap year', () => {
+    expect(addInterval('2024-02-29', 1, 'years')).toBe('2025-02-28')
   })
 })

@@ -1,11 +1,14 @@
-import type { Asset, HandyBackup, MaintenanceItem, PhotoRecord, ServiceLog } from '../types'
+import { DATA_VERSION, type Asset, type HandyBackup, type MaintenanceItem, type PhotoRecord, type ServiceLog } from '../types'
 import { blobToBase64, base64ToBlob } from './photos'
+import { assertSupportedBackupVersion, migrateAsset, migrateCategories, migrateItem } from './migrate'
+import { applyLastService } from './service'
 
 export async function buildBackup(
   assets: Asset[],
   items: MaintenanceItem[],
   logs: ServiceLog[],
   photos: PhotoRecord[],
+  categories: string[],
 ): Promise<HandyBackup> {
   const encoded = []
   for (const photo of photos) {
@@ -17,8 +20,9 @@ export async function buildBackup(
     })
   }
   return {
-    version: 1,
+    version: DATA_VERSION,
     exportedAt: new Date().toISOString(),
+    categories,
     assets,
     items,
     logs,
@@ -31,14 +35,20 @@ export function backupToRecords(backup: HandyBackup): {
   items: MaintenanceItem[]
   logs: ServiceLog[]
   photos: PhotoRecord[]
+  categories: string[]
 } {
-  if (backup.version !== 1 || !Array.isArray(backup.assets) || !Array.isArray(backup.logs)) {
+  assertSupportedBackupVersion(backup.version)
+  if (!Array.isArray(backup.assets) || !Array.isArray(backup.logs)) {
     throw new Error('This file is not a Handy backup.')
   }
+  const assets = backup.assets.map(migrateAsset)
+  const logs = backup.logs
+  const items = (backup.items ?? []).map((item, index) => applyLastService(migrateItem(item, index), logs))
   return {
-    assets: backup.assets,
-    items: backup.items ?? [],
-    logs: backup.logs,
+    assets,
+    items,
+    logs,
+    categories: migrateCategories(backup.categories, assets),
     photos: (backup.photos ?? []).map((photo) => ({
       id: photo.id,
       mimeType: photo.mimeType,

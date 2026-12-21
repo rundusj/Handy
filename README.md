@@ -33,10 +33,12 @@ npm run preview
 
 ## What you can do
 
-- Create, edit, and delete house systems and vehicles
-- Track maintenance items by time (days, months, years) or mileage
+- Create, edit, and delete assets, including custom types such as pool or generator
+- Track maintenance items by time, mileage, or both, whichever comes first
+- Keep custom fields such as filter size, MERV, TDS, PSI, or serial number
+- Add, rename, reorder, and duplicate items
 - Log service with date, mileage, parts, measurements, notes, cost, and photos
-- See overdue items, items due soon (14 days or 500 miles), and upcoming items
+- See items that are not logged yet, overdue, due soon (14 days or 500 miles), and upcoming
 - Quick-add from a sentence, or attach a camera/file photo
 - Review in-browser OCR text from labels, receipts, and lab reports before saving
 - Browse history for one asset or all assets
@@ -48,4 +50,6 @@ OCR uses Tesseract.js. Worker, WebAssembly, and English language files are bundl
 
 ## First run
 
-On first launch with an empty database, Handy seeds the starter assets and example items. Last-service dates are left empty. Seeding does not overwrite data you already entered. You can edit or delete any seeded asset or item.
+On first launch with an empty database, Handy seeds the starter assets and example items. Last-service dates are left empty, so those items appear under **Not logged yet**. Seeding does not overwrite data you already entered. You can edit or delete any seeded asset or item.
+
+JSON backups are versioned. Import reads the current backup format and the previous version 1 format.

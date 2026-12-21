@@ -1,17 +1,22 @@
-export type AssetType = 'house' | 'vehicle'
-
-export type IntervalKind = 'time' | 'mileage'
+export const DATA_VERSION = 2
 
 export type TimeUnit = 'days' | 'months' | 'years'
 
-export type DueStatus = 'overdue' | 'due_soon' | 'upcoming'
+export type DueStatus = 'not_logged' | 'overdue' | 'due_soon' | 'upcoming'
+
+export interface CustomField {
+  id: string
+  name: string
+  value: string
+}
 
 export interface Asset {
   id: string
   name: string
-  type: AssetType
+  type: string
   location: string
   specs: string
+  fields: CustomField[]
   notes: string
   currentMileage: number | null
   createdAt: string
@@ -22,13 +27,15 @@ export interface MaintenanceItem {
   id: string
   assetId: string
   name: string
-  intervalKind: IntervalKind
-  intervalValue: number
-  intervalMax: number | null
-  intervalUnit: TimeUnit | 'miles'
+  sortOrder: number
+  timeIntervalValue: number | null
+  timeIntervalMax: number | null
+  timeIntervalUnit: TimeUnit | null
+  mileageInterval: number | null
   lastServiceDate: string | null
   lastServiceMileage: number | null
   parts: string
+  fields: CustomField[]
   notes: string
   createdAt: string
   updatedAt: string
@@ -57,10 +64,11 @@ export interface PhotoRecord {
 }
 
 export interface HandyBackup {
-  version: 1
+  version: number
   exportedAt: string
-  assets: Asset[]
-  items: MaintenanceItem[]
+  categories?: string[]
+  assets: unknown[]
+  items: unknown[]
   logs: ServiceLog[]
   photos: Array<{
     id: string
@@ -92,4 +100,9 @@ export interface QuickAddDraft {
   notes: string
   cost: number | null
   ocrText: string
+}
+
+export interface LastService {
+  date: string | null
+  mileage: number | null
 }

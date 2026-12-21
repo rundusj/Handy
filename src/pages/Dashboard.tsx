@@ -21,6 +21,7 @@ export function Dashboard() {
     const byStatus = (status: DueStatus) =>
       rows.filter((row) => row.due.status === status).sort((a, b) => compareDue(a.due, b.due))
     return {
+      notLogged: byStatus('not_logged'),
       overdue: byStatus('overdue'),
       dueSoon: byStatus('due_soon'),
       upcoming: byStatus('upcoming'),
@@ -38,7 +39,7 @@ export function Dashboard() {
       <div className="page-head">
         <div>
           <h1>Dashboard</h1>
-          <p className="lede">Overdue, due soon, and upcoming work for the house and cars.</p>
+          <p className="lede">Not logged yet, overdue, due soon, and upcoming work.</p>
         </div>
       </div>
 
@@ -63,6 +64,7 @@ export function Dashboard() {
         </div>
       </section>
 
+      <DueSection title="Not logged yet" rows={grouped.notLogged} empty="Every item has a service log." />
       <DueSection title="Overdue" rows={grouped.overdue} empty="Nothing overdue." />
       <DueSection title="Due soon" rows={grouped.dueSoon} empty="Nothing due in the next 14 days or 500 miles." />
       <DueSection title="Upcoming" rows={grouped.upcoming} empty="No upcoming items." />

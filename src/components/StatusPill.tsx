@@ -1,6 +1,7 @@
 import type { DueStatus } from '../types'
 
 const LABELS: Record<DueStatus, string> = {
+  not_logged: 'Not logged yet',
   overdue: 'Overdue',
   due_soon: 'Due soon',
   upcoming: 'Upcoming',

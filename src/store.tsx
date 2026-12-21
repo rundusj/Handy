@@ -14,9 +14,11 @@ import {
   deleteLog,
   loadSnapshot,
   putAsset,
+  putCategories,
   putItem,
   putLog,
   putPhoto,
+  recomputeItemLastService,
   replaceAll,
   seedIfEmpty,
 } from './lib/db'
@@ -29,18 +31,22 @@ interface HandyStore {
   items: MaintenanceItem[]
   logs: ServiceLog[]
   photos: PhotoRecord[]
+  categories: string[]
   refresh: () => Promise<void>
   saveAsset: (asset: Asset) => Promise<void>
   removeAsset: (id: string) => Promise<void>
   saveItem: (item: MaintenanceItem) => Promise<void>
+  saveItems: (items: MaintenanceItem[]) => Promise<void>
   removeItem: (id: string) => Promise<void>
   saveLog: (log: ServiceLog, photos: PhotoRecord[]) => Promise<void>
   removeLog: (id: string) => Promise<void>
+  saveCategories: (categories: string[]) => Promise<void>
   importBackup: (data: {
     assets: Asset[]
     items: MaintenanceItem[]
     logs: ServiceLog[]
     photos: PhotoRecord[]
+    categories: string[]
   }) => Promise<void>
 }
 
@@ -53,6 +59,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<MaintenanceItem[]>([])
   const [logs, setLogs] = useState<ServiceLog[]>([])
   const [photos, setPhotos] = useState<PhotoRecord[]>([])
+  const [categories, setCategories] = useState<string[]>(['house', 'vehicle'])
 
   const refresh = useCallback(async () => {
     const snapshot = await loadSnapshot()
@@ -60,6 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setItems(snapshot.items)
     setLogs(snapshot.logs)
     setPhotos(snapshot.photos)
+    setCategories(snapshot.categories)
   }, [])
 
   useEffect(() => {
@@ -67,7 +75,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ;(async () => {
       try {
         const starter = starterData()
-        await seedIfEmpty(starter.assets, starter.items)
+        await seedIfEmpty(starter.assets, starter.items, starter.categories)
         if (!cancelled) {
           await refresh()
           setReady(true)
@@ -87,6 +95,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const saveAsset = useCallback(
     async (asset: Asset) => {
       await putAsset({ ...asset, updatedAt: new Date().toISOString() })
+      const snapshot = await loadSnapshot()
+      if (asset.type && !snapshot.categories.includes(asset.type)) {
+        await putCategories([...snapshot.categories, asset.type])
+      }
       await refresh()
     },
     [refresh],
@@ -108,6 +120,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refresh],
   )
 
+  const saveItems = useCallback(
+    async (nextItems: MaintenanceItem[]) => {
+      for (const item of nextItems) {
+        await putItem({ ...item, updatedAt: new Date().toISOString() })
+      }
+      await refresh()
+    },
+    [refresh],
+  )
+
   const removeItem = useCallback(
     async (id: string) => {
       await deleteItem(id)
@@ -120,18 +142,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (log: ServiceLog, newPhotos: PhotoRecord[]) => {
       for (const photo of newPhotos) await putPhoto(photo)
       await putLog(log)
-      if (log.itemId) {
-        const snapshot = await loadSnapshot()
-        const item = snapshot.items.find((entry) => entry.id === log.itemId)
-        if (item) {
-          await putItem({
-            ...item,
-            lastServiceDate: log.date,
-            lastServiceMileage: log.mileage ?? item.lastServiceMileage,
-            updatedAt: new Date().toISOString(),
-          })
-        }
-      }
+      if (log.itemId) await recomputeItemLastService(log.itemId)
       if (log.mileage != null) {
         const snapshot = await loadSnapshot()
         const asset = snapshot.assets.find((entry) => entry.id === log.assetId)
@@ -150,7 +161,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const removeLog = useCallback(
     async (id: string) => {
+      const snapshot = await loadSnapshot()
+      const log = snapshot.logs.find((entry) => entry.id === id)
       await deleteLog(id)
+      if (log?.itemId) await recomputeItemLastService(log.itemId)
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const saveCategories = useCallback(
+    async (next: string[]) => {
+      await putCategories(next)
       await refresh()
     },
     [refresh],
@@ -162,6 +184,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       items: MaintenanceItem[]
       logs: ServiceLog[]
       photos: PhotoRecord[]
+      categories: string[]
     }) => {
       await replaceAll(data)
       await refresh()
@@ -177,13 +200,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       items,
       logs,
       photos,
+      categories,
       refresh,
       saveAsset,
       removeAsset,
       saveItem,
+      saveItems,
       removeItem,
       saveLog,
       removeLog,
+      saveCategories,
       importBackup,
     }),
     [
@@ -193,13 +219,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       items,
       logs,
       photos,
+      categories,
       refresh,
       saveAsset,
       removeAsset,
       saveItem,
+      saveItems,
       removeItem,
       saveLog,
       removeLog,
+      saveCategories,
       importBackup,
     ],
   )

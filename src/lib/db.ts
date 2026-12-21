@@ -1,4 +1,7 @@
 import type { Asset, MaintenanceItem, PhotoRecord, ServiceLog } from '../types'
+import { DATA_VERSION } from '../types'
+import { migrateAsset, migrateCategories, migrateItem } from './migrate'
+import { applyLastService } from './service'
 
 const DB_NAME = 'handy'
 const DB_VERSION = 1
@@ -8,6 +11,7 @@ export interface HandySnapshot {
   items: MaintenanceItem[]
   logs: ServiceLog[]
   photos: PhotoRecord[]
+  categories: string[]
   seeded: boolean
 }
 
@@ -45,22 +49,45 @@ function txDone(tx: IDBTransaction): Promise<void> {
 export async function loadSnapshot(): Promise<HandySnapshot> {
   const db = await openDb()
   const tx = db.transaction(['assets', 'items', 'logs', 'photos', 'meta'], 'readonly')
-  const [assets, items, logs, photos, seededRow] = await Promise.all([
-    req(tx.objectStore('assets').getAll() as IDBRequest<Asset[]>),
-    req(tx.objectStore('items').getAll() as IDBRequest<MaintenanceItem[]>),
+  const [rawAssets, rawItems, logs, photos, seededRow, categoriesRow, versionRow] = await Promise.all([
+    req(tx.objectStore('assets').getAll() as IDBRequest<unknown[]>),
+    req(tx.objectStore('items').getAll() as IDBRequest<unknown[]>),
     req(tx.objectStore('logs').getAll() as IDBRequest<ServiceLog[]>),
     req(tx.objectStore('photos').getAll() as IDBRequest<PhotoRecord[]>),
     req(tx.objectStore('meta').get('seeded') as IDBRequest<{ key: string; value: boolean } | undefined>),
+    req(tx.objectStore('meta').get('categories') as IDBRequest<{ key: string; value: string[] } | undefined>),
+    req(tx.objectStore('meta').get('schemaVersion') as IDBRequest<{ key: string; value: number } | undefined>),
   ])
   await txDone(tx)
   db.close()
-  return {
+
+  const assets = rawAssets.map(migrateAsset)
+  const items = rawItems.map((item, index) => applyLastService(migrateItem(item, index), logs))
+  const categories = migrateCategories(categoriesRow?.value, assets)
+  const snapshot = {
     assets,
     items,
     logs,
     photos,
+    categories,
     seeded: Boolean(seededRow?.value),
   }
+
+  if (versionRow?.value !== DATA_VERSION || rawItems.some((item) => !('timeIntervalValue' in (item as object)))) {
+    await persistMigrated(snapshot)
+  }
+  return snapshot
+}
+
+async function persistMigrated(snapshot: HandySnapshot): Promise<void> {
+  const db = await openDb()
+  const tx = db.transaction(['assets', 'items', 'meta'], 'readwrite')
+  for (const asset of snapshot.assets) tx.objectStore('assets').put(asset)
+  for (const item of snapshot.items) tx.objectStore('items').put(item)
+  tx.objectStore('meta').put({ key: 'categories', value: snapshot.categories })
+  tx.objectStore('meta').put({ key: 'schemaVersion', value: DATA_VERSION })
+  await txDone(tx)
+  db.close()
 }
 
 export async function putAsset(asset: Asset): Promise<void> {
@@ -77,6 +104,14 @@ export async function putLog(log: ServiceLog): Promise<void> {
 
 export async function putPhoto(photo: PhotoRecord): Promise<void> {
   await putRecord('photos', photo)
+}
+
+export async function putCategories(categories: string[]): Promise<void> {
+  const db = await openDb()
+  const tx = db.transaction('meta', 'readwrite')
+  tx.objectStore('meta').put({ key: 'categories', value: categories })
+  await txDone(tx)
+  db.close()
 }
 
 async function putRecord(store: string, value: unknown): Promise<void> {
@@ -134,6 +169,7 @@ export async function replaceAll(data: {
   items: MaintenanceItem[]
   logs: ServiceLog[]
   photos: PhotoRecord[]
+  categories: string[]
 }): Promise<void> {
   const db = await openDb()
   const tx = db.transaction(['assets', 'items', 'logs', 'photos', 'meta'], 'readwrite')
@@ -142,10 +178,12 @@ export async function replaceAll(data: {
   tx.objectStore('logs').clear()
   tx.objectStore('photos').clear()
   for (const asset of data.assets) tx.objectStore('assets').put(asset)
-  for (const item of data.items) tx.objectStore('items').put(item)
+  for (const item of data.items) tx.objectStore('items').put(applyLastService(item, data.logs))
   for (const log of data.logs) tx.objectStore('logs').put(log)
   for (const photo of data.photos) tx.objectStore('photos').put(photo)
   tx.objectStore('meta').put({ key: 'seeded', value: true })
+  tx.objectStore('meta').put({ key: 'categories', value: data.categories })
+  tx.objectStore('meta').put({ key: 'schemaVersion', value: DATA_VERSION })
   await txDone(tx)
   db.close()
 }
@@ -153,6 +191,7 @@ export async function replaceAll(data: {
 export async function seedIfEmpty(
   assets: Asset[],
   items: MaintenanceItem[],
+  categories: string[],
 ): Promise<boolean> {
   const snapshot = await loadSnapshot()
   if (snapshot.seeded || snapshot.assets.length > 0) {
@@ -164,7 +203,19 @@ export async function seedIfEmpty(
   for (const asset of assets) tx.objectStore('assets').put(asset)
   for (const item of items) tx.objectStore('items').put(item)
   tx.objectStore('meta').put({ key: 'seeded', value: true })
+  tx.objectStore('meta').put({ key: 'categories', value: categories })
+  tx.objectStore('meta').put({ key: 'schemaVersion', value: DATA_VERSION })
   await txDone(tx)
   db.close()
   return true
+}
+
+export async function recomputeItemLastService(itemId: string): Promise<void> {
+  const snapshot = await loadSnapshot()
+  const item = snapshot.items.find((entry) => entry.id === itemId)
+  if (!item) return
+  await putItem({
+    ...applyLastService(item, snapshot.logs),
+    updatedAt: new Date().toISOString(),
+  })
 }

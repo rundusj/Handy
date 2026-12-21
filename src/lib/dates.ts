@@ -19,16 +19,34 @@ export function formatDisplayDate(iso: string | null | undefined): string {
   })
 }
 
+function daysInMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate()
+}
+
 export function addInterval(
   iso: string,
   value: number,
   unit: 'days' | 'months' | 'years',
 ): string {
   const date = parseISODate(iso)
-  if (unit === 'days') date.setDate(date.getDate() + value)
-  if (unit === 'months') date.setMonth(date.getMonth() + value)
-  if (unit === 'years') date.setFullYear(date.getFullYear() + value)
-  return todayISO(date)
+  if (unit === 'days') {
+    date.setDate(date.getDate() + value)
+    return todayISO(date)
+  }
+
+  const day = date.getDate()
+  if (unit === 'months') {
+    const monthIndex = date.getMonth() + value
+    const year = date.getFullYear() + Math.floor(monthIndex / 12)
+    const month = ((monthIndex % 12) + 12) % 12
+    const clamped = Math.min(day, daysInMonth(year, month))
+    return todayISO(new Date(year, month, clamped))
+  }
+
+  const year = date.getFullYear() + value
+  const month = date.getMonth()
+  const clamped = Math.min(day, daysInMonth(year, month))
+  return todayISO(new Date(year, month, clamped))
 }
 
 export function daysBetween(fromISO: string, toISO: string): number {

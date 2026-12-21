@@ -4,47 +4,50 @@ import { addInterval, daysBetween } from './dates'
 export const DUE_SOON_DAYS = 14
 export const DUE_SOON_MILES = 500
 
-function intervalLabel(item: MaintenanceItem): string {
-  if (item.intervalKind === 'mileage') {
-    return `every ${item.intervalValue.toLocaleString()} miles`
-  }
-  const unit = item.intervalUnit === 'miles' ? 'months' : item.intervalUnit
-  if (item.intervalMax && item.intervalMax !== item.intervalValue) {
-    return `every ${item.intervalValue}–${item.intervalMax} ${unit}`
-  }
-  const plural = item.intervalValue === 1 ? unit.replace(/s$/, '') : unit
-  return `every ${item.intervalValue} ${plural}`
+const STATUS_RANK: Record<DueStatus, number> = {
+  overdue: 0,
+  due_soon: 1,
+  upcoming: 2,
+  not_logged: 3,
 }
 
-export function getDueInfo(
-  item: MaintenanceItem,
-  asset: Asset | undefined,
-  today: string,
-): DueInfo {
-  if (item.intervalKind === 'mileage') {
-    return mileageDue(item, asset)
+function timeLabel(item: MaintenanceItem): string | null {
+  if (item.timeIntervalValue == null || !item.timeIntervalUnit) return null
+  const unit = item.timeIntervalUnit
+  if (item.timeIntervalMax && item.timeIntervalMax !== item.timeIntervalValue) {
+    return `every ${item.timeIntervalValue}–${item.timeIntervalMax} ${unit}`
   }
-  return timeDue(item, today)
+  const plural = item.timeIntervalValue === 1 ? unit.replace(/s$/, '') : unit
+  return `every ${item.timeIntervalValue} ${plural}`
 }
 
-function timeDue(item: MaintenanceItem, today: string): DueInfo {
-  const unit = item.intervalUnit === 'miles' ? 'months' : item.intervalUnit
-  if (!item.lastServiceDate) {
-    return {
-      status: 'overdue',
-      dueDate: null,
-      dueMileage: null,
-      daysUntilDue: null,
-      milesRemaining: null,
-      neverLogged: true,
-      sortKey: -1_000_000,
-      summary: `Never logged · ${intervalLabel(item)}`,
-    }
-  }
+function mileageLabel(item: MaintenanceItem): string | null {
+  if (item.mileageInterval == null) return null
+  return `every ${item.mileageInterval.toLocaleString()} miles`
+}
 
-  const windowStart = addInterval(item.lastServiceDate, item.intervalValue, unit)
-  const deadlineValue = item.intervalMax ?? item.intervalValue
-  const dueDate = addInterval(item.lastServiceDate, deadlineValue, unit)
+export function formatInterval(item: MaintenanceItem): string {
+  return [timeLabel(item), mileageLabel(item)].filter(Boolean).join(' or ') || 'No interval set'
+}
+
+function notLogged(): DueInfo {
+  return {
+    status: 'not_logged',
+    dueDate: null,
+    dueMileage: null,
+    daysUntilDue: null,
+    milesRemaining: null,
+    neverLogged: true,
+    sortKey: 0,
+    summary: 'Not logged yet',
+  }
+}
+
+function timeDue(item: MaintenanceItem, today: string): DueInfo | null {
+  if (item.timeIntervalValue == null || !item.timeIntervalUnit || !item.lastServiceDate) return null
+  const windowStart = addInterval(item.lastServiceDate, item.timeIntervalValue, item.timeIntervalUnit)
+  const deadlineValue = item.timeIntervalMax ?? item.timeIntervalValue
+  const dueDate = addInterval(item.lastServiceDate, deadlineValue, item.timeIntervalUnit)
   const daysUntilDue = daysBetween(today, dueDate)
   const daysUntilWindow = daysBetween(today, windowStart)
 
@@ -72,21 +75,9 @@ function timeDue(item: MaintenanceItem, today: string): DueInfo {
   }
 }
 
-function mileageDue(item: MaintenanceItem, asset: Asset | undefined): DueInfo {
-  if (item.lastServiceMileage == null) {
-    return {
-      status: 'overdue',
-      dueDate: null,
-      dueMileage: null,
-      daysUntilDue: null,
-      milesRemaining: null,
-      neverLogged: true,
-      sortKey: -1_000_000,
-      summary: `Never logged · ${intervalLabel(item)}`,
-    }
-  }
-
-  const dueMileage = item.lastServiceMileage + item.intervalValue
+function mileageDue(item: MaintenanceItem, asset: Asset | undefined): DueInfo | null {
+  if (item.mileageInterval == null || item.lastServiceMileage == null) return null
+  const dueMileage = item.lastServiceMileage + item.mileageInterval
   const current = asset?.currentMileage ?? null
   if (current == null) {
     return {
@@ -124,11 +115,36 @@ function mileageDue(item: MaintenanceItem, asset: Asset | undefined): DueInfo {
   }
 }
 
-export function compareDue(a: DueInfo, b: DueInfo): number {
-  if (a.neverLogged !== b.neverLogged) return a.neverLogged ? -1 : 1
-  return a.sortKey - b.sortKey
+function pickSooner(a: DueInfo, b: DueInfo): DueInfo {
+  if (STATUS_RANK[a.status] !== STATUS_RANK[b.status]) {
+    return STATUS_RANK[a.status] < STATUS_RANK[b.status] ? a : b
+  }
+  return a.sortKey <= b.sortKey ? a : b
 }
 
-export function formatInterval(item: MaintenanceItem): string {
-  return intervalLabel(item)
+export function getDueInfo(
+  item: MaintenanceItem,
+  asset: Asset | undefined,
+  today: string,
+): DueInfo {
+  const time = timeDue(item, today)
+  const miles = mileageDue(item, asset)
+  if (time && miles) {
+    const chosen = pickSooner(time, miles)
+    return {
+      ...chosen,
+      dueDate: time.dueDate,
+      dueMileage: miles.dueMileage,
+      daysUntilDue: time.daysUntilDue,
+      milesRemaining: miles.milesRemaining,
+      summary: `${chosen.summary} · ${formatInterval(item)}`,
+    }
+  }
+  if (time) return time
+  if (miles) return miles
+  return notLogged()
+}
+
+export function compareDue(a: DueInfo, b: DueInfo): number {
+  return a.sortKey - b.sortKey
 }

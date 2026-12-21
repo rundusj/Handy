@@ -5,11 +5,11 @@ import { useStore } from '../store'
 import type { HandyBackup } from '../types'
 
 export function SettingsPage() {
-  const { assets, items, logs, photos, importBackup } = useStore()
+  const { assets, items, logs, photos, categories, importBackup } = useStore()
   const [message, setMessage] = useState('')
 
   async function exportJson() {
-    const backup = await buildBackup(assets, items, logs, photos)
+    const backup = await buildBackup(assets, items, logs, photos, categories)
     downloadFile(`handy-backup-${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json')
     setMessage('JSON backup downloaded, including photos.')
   }

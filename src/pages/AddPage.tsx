@@ -54,7 +54,7 @@ export function AddPage() {
     setDraft({
       ...EMPTY_DRAFT,
       ...parsed,
-      assetId: parsed.assetId ?? draft?.assetId ?? assets[0]?.id ?? null,
+      assetId: parsed.assetId ?? draft?.assetId ?? null,
       itemId: parsed.itemId ?? draft?.itemId ?? null,
     })
   }
@@ -82,12 +82,12 @@ export function AddPage() {
         ...parsed,
         ocrText: extracted,
         notes: parsed.notes || extracted,
-        assetId: parsed.assetId ?? draft?.assetId ?? assets[0]?.id ?? null,
+        assetId: parsed.assetId ?? draft?.assetId ?? null,
       })
       setOcrStatus('Review the extracted text before saving.')
     } catch (err) {
       setOcrStatus(err instanceof Error ? err.message : 'OCR failed. You can still type the log.')
-      setDraft((current) => current ?? { ...EMPTY_DRAFT, assetId: assets[0]?.id ?? null })
+      setDraft((current) => current ?? { ...EMPTY_DRAFT, assetId: null })
     } finally {
       setOcrBusy(false)
     }
@@ -280,6 +280,7 @@ export function AddPage() {
               onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
             />
           </div>
+          {!draft.assetId ? <p className="banner">Choose an asset before saving.</p> : null}
           <button
             type="button"
             className="btn btn-primary"
