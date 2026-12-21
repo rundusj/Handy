@@ -22,7 +22,7 @@ export function Layout({
       <nav className="side-nav" aria-label="Main">
         <p className="brand">
           Handy
-          <span>Lutz home & vehicles</span>
+          <span>Home & vehicles</span>
         </p>
         {NAV.map((item) => (
           <button

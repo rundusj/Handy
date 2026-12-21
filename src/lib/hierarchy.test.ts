@@ -6,28 +6,28 @@ import { migrateAsset } from './migrate'
 describe('asset hierarchy migration', () => {
   it('maps the starter systems onto Home, Car 1, and Car 2', () => {
     expect(placeIdForSystem({ id: 'seed-hvac', name: 'HVAC', type: 'house' })).toBe('place-home')
-    expect(placeIdForSystem({ id: 'seed-model-3', name: 'Tesla Model 3', type: 'vehicle' })).toBe('place-car-1')
-    expect(placeIdForSystem({ id: 'seed-model-y', name: 'Tesla Model Y', type: 'vehicle' })).toBe('place-car-2')
+    expect(placeIdForSystem({ id: 'seed-car-1', name: 'Vehicle', type: 'vehicle' })).toBe('place-car-1')
+    expect(placeIdForSystem({ id: 'seed-car-2', name: 'Vehicle', type: 'vehicle' })).toBe('place-car-2')
   })
 
   it('creates the five top-level assets and keeps existing systems', () => {
     const systems = [
       migrateAsset({ id: 'seed-hvac', name: 'HVAC', type: 'house', notes: 'keep me' }),
-      migrateAsset({ id: 'seed-model-3', name: 'Tesla Model 3', type: 'vehicle', currentMileage: 12000 }),
+      migrateAsset({ id: 'seed-car-1', name: 'Vehicle', type: 'vehicle', currentMileage: 12000 }),
     ]
     const result = ensureHierarchy([], systems)
     expect(result.places.map((place) => place.name)).toEqual(['Home', 'Car 1', 'Car 2', 'Shed', 'Yard'])
     expect(result.assets.find((asset) => asset.id === 'seed-hvac')?.placeId).toBe('place-home')
     expect(result.assets.find((asset) => asset.id === 'seed-hvac')?.notes).toBe('keep me')
-    expect(result.assets.find((asset) => asset.id === 'seed-model-3')?.placeId).toBe('place-car-1')
-    expect(result.assets.find((asset) => asset.id === 'seed-model-3')?.currentMileage).toBe(12000)
+    expect(result.assets.find((asset) => asset.id === 'seed-car-1')?.placeId).toBe('place-car-1')
+    expect(result.assets.find((asset) => asset.id === 'seed-car-1')?.currentMileage).toBe(12000)
   })
 
   it('imports version 1 and version 2 backups into the hierarchy', () => {
     const v1 = backupToRecords({
       version: 1,
       exportedAt: '2026-12-21T00:00:00.000Z',
-      assets: [{ id: 'seed-well', name: 'Private well', type: 'house', location: 'Lutz, FL', specs: '', notes: '', currentMileage: null, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }],
+      assets: [{ id: 'seed-well', name: 'Private well', type: 'house', location: '', specs: '', notes: '', currentMileage: null, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }],
       items: [],
       logs: [],
       photos: [],
@@ -57,7 +57,7 @@ describe('asset hierarchy migration', () => {
         id: 'seed-hvac',
         name: 'HVAC',
         type: 'house',
-        location: 'Lutz, FL',
+        location: '',
         specs: '',
         fields: [{ id: 'f1', name: 'Filter size', value: '16x25x1' }],
         notes: 'keep',

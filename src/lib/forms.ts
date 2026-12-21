@@ -23,7 +23,7 @@ export function emptyAsset(placeId = ''): Asset {
     name: '',
     year: null,
     type: 'house',
-    location: 'Lutz, FL',
+    location: '',
     specs: '',
     fields: [],
     notes: '',

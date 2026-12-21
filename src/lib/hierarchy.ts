@@ -30,9 +30,8 @@ export function migratePlace(raw: unknown, index = 0): Place {
 }
 
 export function placeIdForSystem(asset: Pick<Asset, 'id' | 'name' | 'type'>): string {
-  const name = asset.name.toLowerCase()
-  if (asset.id === 'seed-model-3' || name.includes('model 3')) return 'place-car-1'
-  if (asset.id === 'seed-model-y' || name.includes('model y')) return 'place-car-2'
+  if (asset.id === 'seed-car-1' || asset.id === 'seed-model-3') return 'place-car-1'
+  if (asset.id === 'seed-car-2' || asset.id === 'seed-model-y') return 'place-car-2'
   if (asset.type === 'vehicle') return 'place-car-1'
   return 'place-home'
 }
@@ -57,24 +56,6 @@ export function ensureHierarchy(
     return { ...asset, placeId: resolved, sortOrder }
   })
   return { places: nextPlaces, assets: nextAssets, changed }
-}
-
-export function prefillCarYears(assets: Asset[]): { assets: Asset[]; changed: boolean } {
-  let changed = false
-  const next = assets.map((asset) => {
-    if (asset.year != null) return asset
-    const name = asset.name.toLowerCase()
-    const year =
-      asset.id === 'seed-model-3' || (asset.placeId === 'place-car-1' && name.includes('model 3'))
-        ? 2022
-        : asset.id === 'seed-model-y' || (asset.placeId === 'place-car-2' && name.includes('model y'))
-          ? 2021
-          : null
-    if (year == null) return asset
-    changed = true
-    return { ...asset, year }
-  })
-  return { assets: next, changed }
 }
 
 export function systemTitle(asset: Pick<Asset, 'name' | 'year'>): string {

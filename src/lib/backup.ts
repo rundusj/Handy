@@ -1,6 +1,6 @@
 import { DATA_VERSION, type Asset, type HandyBackup, type MaintenanceItem, type PhotoRecord, type Place, type ServiceLog } from '../types'
 import { blobToBase64, base64ToBlob } from './photos'
-import { ensureHierarchy, migratePlace, prefillCarYears } from './hierarchy'
+import { ensureHierarchy, migratePlace } from './hierarchy'
 import { assertSupportedBackupVersion, migrateAsset, migrateCategories, migrateItem } from './migrate'
 import { applyLastService } from './service'
 
@@ -46,7 +46,7 @@ export function backupToRecords(backup: HandyBackup): {
     throw new Error('This file is not a Handy backup.')
   }
   const hierarchy = ensureHierarchy((backup.places ?? []).map(migratePlace), backup.assets.map(migrateAsset))
-  const assets = prefillCarYears(hierarchy.assets).assets
+  const assets = hierarchy.assets
   const logs = backup.logs
   const items = (backup.items ?? []).map((item, index) => applyLastService(migrateItem(item, index), logs))
   return {

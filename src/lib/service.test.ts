@@ -115,7 +115,7 @@ describe('version 1 import', () => {
           id: 'asset-1',
           name: 'HVAC',
           type: 'house',
-          location: 'Lutz, FL',
+          location: '',
           specs: '',
           notes: '',
           currentMileage: null,
