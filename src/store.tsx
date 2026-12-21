@@ -7,13 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { Asset, MaintenanceItem, PhotoRecord, ServiceLog } from './types'
+import type { Asset, MaintenanceItem, PhotoRecord, Place, ServiceLog } from './types'
 import {
   deleteAssetCascade,
+  deletePlaceCascade,
   deleteItem,
   deleteLog,
   loadSnapshot,
   putAsset,
+  putPlace,
   putCategories,
   putItem,
   putLog,
@@ -28,12 +30,16 @@ import { withBaseline } from './lib/service'
 interface HandyStore {
   ready: boolean
   error: string | null
+  places: Place[]
   assets: Asset[]
   items: MaintenanceItem[]
   logs: ServiceLog[]
   photos: PhotoRecord[]
   categories: string[]
   refresh: () => Promise<void>
+  savePlace: (place: Place) => Promise<void>
+  savePlaces: (places: Place[]) => Promise<void>
+  removePlace: (id: string) => Promise<void>
   saveAsset: (asset: Asset) => Promise<void>
   removeAsset: (id: string) => Promise<void>
   saveItem: (item: MaintenanceItem) => Promise<void>
@@ -43,6 +49,7 @@ interface HandyStore {
   removeLog: (id: string) => Promise<void>
   saveCategories: (categories: string[]) => Promise<void>
   importBackup: (data: {
+    places: Place[]
     assets: Asset[]
     items: MaintenanceItem[]
     logs: ServiceLog[]
@@ -56,6 +63,7 @@ const StoreContext = createContext<HandyStore | null>(null)
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [places, setPlaces] = useState<Place[]>([])
   const [assets, setAssets] = useState<Asset[]>([])
   const [items, setItems] = useState<MaintenanceItem[]>([])
   const [logs, setLogs] = useState<ServiceLog[]>([])
@@ -64,7 +72,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const snapshot = await loadSnapshot()
-    setAssets(snapshot.assets.sort((a, b) => a.name.localeCompare(b.name)))
+    setPlaces(snapshot.places.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)))
+    setAssets(snapshot.assets.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)))
     setItems(snapshot.items)
     setLogs(snapshot.logs)
     setPhotos(snapshot.photos)
@@ -76,7 +85,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ;(async () => {
       try {
         const starter = starterData()
-        await seedIfEmpty(starter.assets, starter.items, starter.categories)
+        await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)
         if (!cancelled) {
           await refresh()
           setReady(true)
@@ -92,6 +101,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cancelled = true
     }
   }, [refresh])
+
+  const savePlace = useCallback(
+    async (place: Place) => {
+      await putPlace({ ...place, updatedAt: new Date().toISOString() })
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const savePlaces = useCallback(
+    async (next: Place[]) => {
+      for (const place of next) await putPlace({ ...place, updatedAt: new Date().toISOString() })
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const removePlace = useCallback(
+    async (id: string) => {
+      await deletePlaceCascade(id)
+      await refresh()
+    },
+    [refresh],
+  )
 
   const saveAsset = useCallback(
     async (asset: Asset) => {
@@ -197,6 +230,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const importBackup = useCallback(
     async (data: {
+      places: Place[]
       assets: Asset[]
       items: MaintenanceItem[]
       logs: ServiceLog[]
@@ -213,12 +247,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({
       ready,
       error,
+      places,
       assets,
       items,
       logs,
       photos,
       categories,
       refresh,
+      savePlace,
+      savePlaces,
+      removePlace,
       saveAsset,
       removeAsset,
       saveItem,
@@ -232,12 +270,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [
       ready,
       error,
+      places,
       assets,
       items,
       logs,
       photos,
       categories,
       refresh,
+      savePlace,
+      savePlaces,
+      removePlace,
       saveAsset,
       removeAsset,
       saveItem,

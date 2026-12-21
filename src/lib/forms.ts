@@ -1,10 +1,24 @@
 import type { Asset, MaintenanceItem } from '../types'
 import { newId } from './dates'
 
-export function emptyAsset(): Asset {
+export function emptyPlace(sortOrder = 0): import('../types').Place {
   const now = new Date().toISOString()
   return {
     id: newId(),
+    name: '',
+    sortOrder,
+    notes: '',
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function emptyAsset(placeId = ''): Asset {
+  const now = new Date().toISOString()
+  return {
+    id: newId(),
+    placeId,
+    sortOrder: 0,
     name: '',
     type: 'house',
     location: 'Lutz, FL',

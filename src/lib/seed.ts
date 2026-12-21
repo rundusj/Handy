@@ -1,4 +1,5 @@
-import type { Asset, CustomField, MaintenanceItem } from '../types'
+import type { Asset, CustomField, MaintenanceItem, Place } from '../types'
+import { STARTER_PLACES } from './hierarchy'
 
 const NOW = '2026-01-01T00:00:00.000Z'
 
@@ -8,6 +9,8 @@ function field(id: string, name: string, value = ''): CustomField {
 
 function asset(
   id: string,
+  placeId: string,
+  sortOrder: number,
   name: string,
   type: string,
   specs: string,
@@ -16,6 +19,8 @@ function asset(
 ): Asset {
   return {
     id,
+    placeId,
+    sortOrder,
     name,
     type,
     location: 'Lutz, FL',
@@ -60,31 +65,33 @@ function item(
   }
 }
 
-export function starterData(): { assets: Asset[]; items: MaintenanceItem[]; categories: string[] } {
+export function starterData(): { places: Place[]; assets: Asset[]; items: MaintenanceItem[]; categories: string[] } {
   const assets: Asset[] = [
-    asset('seed-hvac', 'HVAC', 'house', '', 'Write the filter size and MERV rating after the next change.', [
+    asset('seed-hvac', 'place-home', 0, 'HVAC', 'house', '', 'Write the filter size and MERV rating after the next change.', [
       field('seed-hvac-size', 'Filter size'),
       field('seed-hvac-merv', 'MERV'),
     ]),
-    asset('seed-model-3', 'Tesla Model 3', 'vehicle', 'Tesla Model 3', 'Cabin filter and 12V battery intervals can be edited.'),
-    asset('seed-model-y', 'Tesla Model Y', 'vehicle', 'Tesla Model Y', 'Cabin filter and 12V battery intervals can be edited.'),
+    asset('seed-model-3', 'place-car-1', 0, 'Tesla Model 3', 'vehicle', 'Tesla Model 3', 'Cabin filter and 12V battery intervals can be edited.'),
+    asset('seed-model-y', 'place-car-2', 0, 'Tesla Model Y', 'vehicle', 'Tesla Model Y', 'Cabin filter and 12V battery intervals can be edited.'),
     asset(
       'seed-ro',
+      'place-home',
+      1,
       'RO system',
       'house',
       '',
       'Replace the membrane every 2 to 3 years, or sooner if TDS rejection falls below 75%.',
       [field('seed-ro-feed', 'Feed TDS'), field('seed-ro-product', 'Product TDS'), field('seed-ro-reject', 'Rejection %')],
     ),
-    asset('seed-well', 'Private well', 'house', '', 'Keep lab reports with the service log photos.', [
+    asset('seed-well', 'place-home', 2, 'Private well', 'house', '', 'Keep lab reports with the service log photos.', [
       field('seed-well-bacteria', 'Bacteria'),
       field('seed-well-nitrate', 'Nitrate'),
       field('seed-well-hardness', 'Hardness'),
     ]),
-    asset('seed-locks', 'Smart locks', 'house', '', 'Replace batteries every 6 to 12 months, or when a lock reports low battery.', [
+    asset('seed-locks', 'place-home', 3, 'Smart locks', 'house', '', 'Replace batteries every 6 to 12 months, or when a lock reports low battery.', [
       field('seed-locks-battery', 'Battery type'),
     ]),
-    asset('seed-septic', 'Septic system', 'house', '', 'Pump-out every 3 to 5 years, depending on household use.', [
+    asset('seed-septic', 'place-home', 4, 'Septic system', 'house', '', 'Pump-out every 3 to 5 years, depending on household use.', [
       field('seed-septic-size', 'Tank size'),
     ]),
   ]
@@ -106,5 +113,5 @@ export function starterData(): { assets: Asset[]; items: MaintenanceItem[]; cate
     item('seed-septic-pump', 'seed-septic', 'Pump-out', 0, 3, 'years', 'Pump every 3 to 5 years.', 5),
   ]
 
-  return { assets, items, categories: ['house', 'vehicle'] }
+  return { places: STARTER_PLACES.map((place) => ({ ...place })), assets, items, categories: ['house', 'vehicle'] }
 }

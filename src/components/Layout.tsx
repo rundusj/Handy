@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 export type RouteName = 'dashboard' | 'assets' | 'history' | 'add' | 'settings'
 
 const NAV: Array<{ id: RouteName; label: string; hash: string }> = [
-  { id: 'dashboard', label: 'Dashboard', hash: '#/' },
-  { id: 'assets', label: 'Assets', hash: '#/assets' },
+  { id: 'assets', label: 'Assets', hash: '#/' },
+  { id: 'dashboard', label: 'Due', hash: '#/due' },
   { id: 'add', label: 'Add', hash: '#/add' },
   { id: 'history', label: 'History', hash: '#/history' },
   { id: 'settings', label: 'Data', hash: '#/settings' },

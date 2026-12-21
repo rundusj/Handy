@@ -5,17 +5,17 @@ import { useStore } from '../store'
 import type { HandyBackup } from '../types'
 
 export function SettingsPage() {
-  const { assets, items, logs, photos, categories, importBackup } = useStore()
+  const { places, assets, items, logs, photos, categories, importBackup } = useStore()
   const [message, setMessage] = useState('')
 
   async function exportJson() {
-    const backup = await buildBackup(assets, items, logs, photos, categories)
+    const backup = await buildBackup(places, assets, items, logs, photos, categories)
     downloadFile(`handy-backup-${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json')
     setMessage('JSON backup downloaded, including photos.')
   }
 
   function exportCsv() {
-    downloadFile(`handy-logs-${todayISO()}.csv`, logsToCsv(logs, assets, items), 'text/csv')
+    downloadFile(`handy-logs-${todayISO()}.csv`, logsToCsv(logs, assets, items, places), 'text/csv')
     setMessage('CSV log export downloaded.')
   }
 

@@ -30,11 +30,12 @@ describe('IndexedDB persistence', () => {
 
   it('seeds once and keeps the same records after a second load', async () => {
     const starter = starterData()
-    expect(await seedIfEmpty(starter.assets, starter.items, starter.categories)).toBe(true)
+    expect(await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)).toBe(true)
     const first = await loadSnapshot()
+    expect(first.places.map((place) => place.name)).toEqual(['Home', 'Car 1', 'Car 2', 'Shed', 'Yard'])
     expect(first.assets).toHaveLength(7)
     expect(first.items).toHaveLength(11)
-    expect(await seedIfEmpty(starter.assets, starter.items, starter.categories)).toBe(false)
+    expect(await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)).toBe(false)
     const second = await loadSnapshot()
     expect(second.assets).toHaveLength(7)
     expect(second.items).toHaveLength(11)
@@ -42,7 +43,7 @@ describe('IndexedDB persistence', () => {
 
   it('keeps a baseline, ignores a backdated log, and clears last service after the last log is deleted', async () => {
     const starter = starterData()
-    await seedIfEmpty(starter.assets, starter.items, starter.categories)
+    await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)
     const item = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-m3-cabin')
     expect(item).toBeTruthy()
     await putItem({
@@ -89,7 +90,7 @@ describe('IndexedDB persistence', () => {
 
   it('deletes an asset with its items, logs, and photos', async () => {
     const starter = starterData()
-    await seedIfEmpty(starter.assets, starter.items, starter.categories)
+    await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)
     await putPhoto({
       id: 'photo-1',
       mimeType: 'image/jpeg',
@@ -156,14 +157,73 @@ describe('IndexedDB persistence', () => {
     })
     await replaceAll(records)
     const snapshot = await loadSnapshot()
+    expect(snapshot.places.map((place) => place.name)).toEqual(['Home', 'Car 1', 'Car 2', 'Shed', 'Yard'])
     expect(snapshot.assets[0]?.name).toBe('V1 HVAC')
+    expect(snapshot.assets[0]?.placeId).toBe('place-home')
     expect(snapshot.items[0]?.baselineServiceDate).toBe('2025-06-15')
     expect(snapshot.items[0]?.lastServiceDate).toBe('2025-06-15')
   })
 
+  it('migrates a version 1 database into top-level assets without dropping records', async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('handy', 1)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        db.createObjectStore('assets', { keyPath: 'id' })
+        db.createObjectStore('items', { keyPath: 'id' })
+        db.createObjectStore('logs', { keyPath: 'id' })
+        db.createObjectStore('photos', { keyPath: 'id' })
+        db.createObjectStore('meta', { keyPath: 'key' })
+      }
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction(['assets', 'items', 'meta'], 'readwrite')
+        tx.objectStore('assets').put({
+          id: 'seed-hvac',
+          name: 'HVAC',
+          type: 'house',
+          location: 'Lutz, FL',
+          specs: '',
+          notes: 'legacy note',
+          currentMileage: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        })
+        tx.objectStore('items').put({
+          id: 'legacy-filter',
+          assetId: 'seed-hvac',
+          name: 'Air filter',
+          intervalKind: 'time',
+          intervalValue: 1,
+          intervalUnit: 'months',
+          lastServiceDate: '2025-11-01',
+          lastServiceMileage: null,
+          parts: '',
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        })
+        tx.objectStore('meta').put({ key: 'seeded', value: true })
+        tx.oncomplete = () => {
+          db.close()
+          resolve()
+        }
+        tx.onerror = () => reject(tx.error)
+      }
+      request.onerror = () => reject(request.error)
+    })
+
+    const snapshot = await loadSnapshot()
+    expect(snapshot.places.map((place) => place.name)).toEqual(['Home', 'Car 1', 'Car 2', 'Shed', 'Yard'])
+    expect(snapshot.assets[0]?.placeId).toBe('place-home')
+    expect(snapshot.assets[0]?.notes).toBe('legacy note')
+    expect(snapshot.items[0]?.name).toBe('Air filter')
+    expect(snapshot.items[0]?.baselineServiceDate).toBe('2025-11-01')
+  })
+
   it('persists an edited asset across a fresh snapshot load', async () => {
     const starter = starterData()
-    await seedIfEmpty(starter.assets, starter.items, starter.categories)
+    await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)
     const hvac = (await loadSnapshot()).assets.find((asset) => asset.id === 'seed-hvac')
     await putAsset({ ...hvac!, name: 'HVAC edited', type: 'pool' })
     const again = await loadSnapshot()

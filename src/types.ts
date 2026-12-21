@@ -1,4 +1,4 @@
-export const DATA_VERSION = 2
+export const DATA_VERSION = 3
 
 export type TimeUnit = 'days' | 'months' | 'years'
 
@@ -10,8 +10,19 @@ export interface CustomField {
   value: string
 }
 
+export interface Place {
+  id: string
+  name: string
+  sortOrder: number
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface Asset {
   id: string
+  placeId: string
+  sortOrder: number
   name: string
   type: string
   location: string
@@ -69,6 +80,7 @@ export interface HandyBackup {
   version: number
   exportedAt: string
   categories?: string[]
+  places?: unknown[]
   assets: unknown[]
   items: unknown[]
   logs: ServiceLog[]
@@ -92,6 +104,7 @@ export interface DueInfo {
 }
 
 export interface QuickAddDraft {
+  placeId: string | null
   assetId: string | null
   itemId: string | null
   date: string

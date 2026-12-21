@@ -82,11 +82,13 @@ export function labelForType(type: string): string {
 export function AssetForm({
   asset,
   categories,
+  places = [],
   onSave,
   onCancel,
 }: {
   asset: Asset
   categories: string[]
+  places?: Array<{ id: string; name: string }>
   onSave: (asset: Asset) => Promise<void>
   onCancel: () => void
 }) {
@@ -108,7 +110,7 @@ export function AssetForm({
     >
       <div className="grid-2">
         <div className="field">
-          <label htmlFor="asset-name">Name</label>
+          <label htmlFor="asset-name">System name</label>
           <input
             id="asset-name"
             value={form.name}
@@ -139,6 +141,20 @@ export function AssetForm({
           </select>
         </div>
       </div>
+      {places.length > 0 ? (
+        <div className="field">
+          <label htmlFor="asset-place">Asset</label>
+          <select
+            id="asset-place"
+            value={form.placeId}
+            onChange={(event) => setForm({ ...form, placeId: event.target.value })}
+          >
+            {places.map((place) => (
+              <option key={place.id} value={place.id}>{place.name}</option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       {addingType ? (
         <div className="field">
           <label htmlFor="asset-custom-type">New type</label>

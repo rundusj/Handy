@@ -37,6 +37,7 @@ export function parseQuickAdd(
   const original = text.trim()
   let remaining = original
   const draft: QuickAddDraft = {
+    placeId: null,
     assetId: null,
     itemId: null,
     date: today,
@@ -150,6 +151,10 @@ export function parseQuickAdd(
       remaining = remaining.replace(pattern, ' ')
       break
     }
+  }
+
+  if (draft.assetId) {
+    draft.placeId = assets.find((asset) => asset.id === draft.assetId)?.placeId ?? null
   }
 
   const cleaned = remaining.replace(/\s+/g, ' ').trim()

@@ -182,6 +182,12 @@ img { max-width: 100%; }
   background: #efe8da;
 }
 
+.breadcrumb { margin-bottom: 10px; }
+.crumb { appearance: none; border: 0; background: transparent; padding: 0; color: var(--teal-dark); cursor: pointer; }
+.place-open { appearance: none; border: 0; background: transparent; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 0 0 8px; cursor: pointer; }
+.place-card { border: 1px solid var(--line); background: var(--bg-elev); padding: 16px; cursor: pointer; }
+.due-summary { margin: 0 0 12px; }
+
 .bottom-nav { display: none; }
 
 .empty {

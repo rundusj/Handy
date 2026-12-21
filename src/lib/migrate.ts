@@ -34,6 +34,8 @@ export function migrateAsset(raw: unknown): Asset {
   const asset = (raw ?? {}) as Partial<Asset>
   return {
     id: String(asset.id ?? newId()),
+    placeId: String(asset.placeId ?? ''),
+    sortOrder: asset.sortOrder ?? 0,
     name: String(asset.name ?? 'Untitled asset'),
     type: String(asset.type ?? 'house'),
     location: String(asset.location ?? ''),
@@ -105,6 +107,6 @@ export function migrateCategories(raw: unknown, assets: Asset[]): string[] {
 
 export function assertSupportedBackupVersion(version: unknown): number {
   const value = Number(version)
-  if (value === 1 || value === DATA_VERSION) return value
+  if (value === 1 || value === 2 || value === DATA_VERSION) return value
   throw new Error('This file is not a Handy backup Handy can read.')
 }

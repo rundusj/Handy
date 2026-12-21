@@ -4,7 +4,7 @@ import { formatDisplayDate } from '../lib/dates'
 import { useStore } from '../store'
 
 export function HistoryPage() {
-  const { assets, items, logs, photos, removeLog } = useStore()
+  const { places, assets, items, logs, photos, removeLog } = useStore()
   const [assetId, setAssetId] = useState('all')
 
   const rows = useMemo(() => {
@@ -22,9 +22,9 @@ export function HistoryPage() {
         </div>
       </div>
       <div className="field">
-        <label htmlFor="history-asset">Asset</label>
+        <label htmlFor="history-asset">System</label>
         <select id="history-asset" value={assetId} onChange={(event) => setAssetId(event.target.value)}>
-          <option value="all">All assets</option>
+          <option value="all">All systems</option>
           {assets.map((asset) => (
             <option key={asset.id} value={asset.id}>{asset.name}</option>
           ))}
@@ -36,6 +36,7 @@ export function HistoryPage() {
         ) : (
           rows.map((log) => {
             const asset = assets.find((entry) => entry.id === log.assetId)
+            const place = places.find((entry) => entry.id === asset?.placeId)
             const item = items.find((entry) => entry.id === log.itemId)
             return (
               <article className="log-item" key={log.id}>
@@ -44,7 +45,8 @@ export function HistoryPage() {
                   <span className="muted small">{formatDisplayDate(log.date)}</span>
                 </div>
                 <div className="muted small">
-                  {asset?.name ?? 'Unknown asset'}
+                  {place?.name ?? 'Unknown asset'}
+                  {asset ? ` · ${asset.name}` : ''}
                   {item ? ` · ${item.name}` : ''}
                   {log.mileage != null ? ` · ${log.mileage.toLocaleString()} mi` : ''}
                   {log.cost != null ? ` · $${log.cost.toFixed(2)}` : ''}

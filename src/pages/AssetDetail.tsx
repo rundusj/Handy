@@ -7,11 +7,13 @@ import { formatInterval, getDueInfo } from '../lib/due'
 import { duplicateItem, emptyItem } from '../lib/forms'
 import { useStore } from '../store'
 import type { MaintenanceItem } from '../types'
+import { BackButton, Breadcrumb } from '../components/Breadcrumb'
 import { AssetForm, labelForType } from './AssetsPage'
 
 export function AssetDetail({ assetId }: { assetId: string }) {
-  const { assets, items, logs, photos, categories, saveAsset, removeAsset, saveItem, saveItems, removeItem } = useStore()
+  const { places, assets, items, logs, photos, categories, saveAsset, removeAsset, saveItem, saveItems, removeItem } = useStore()
   const asset = assets.find((entry) => entry.id === assetId)
+  const place = places.find((entry) => entry.id === asset?.placeId)
   const [editingAsset, setEditingAsset] = useState(false)
   const [editingItem, setEditingItem] = useState<MaintenanceItem | null>(null)
   const [duplicateTarget, setDuplicateTarget] = useState<Record<string, string>>({})
@@ -36,7 +38,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
     return (
       <div>
         <p>Asset not found.</p>
-        <button type="button" className="btn" onClick={() => { window.location.hash = '#/assets' }}>
+        <button type="button" className="btn" onClick={() => { window.location.hash = '#/' }}>
           Back to assets
         </button>
       </div>
@@ -55,6 +57,13 @@ export function AssetDetail({ assetId }: { assetId: string }) {
 
   return (
     <div>
+      <Breadcrumb
+        parts={[
+          { label: 'Assets', hash: '#/' },
+          { label: place?.name ?? 'Asset', hash: place ? `#/places/${place.id}` : '#/' },
+          { label: asset.name },
+        ]}
+      />
       <div className="page-head">
         <div>
           <h1>{asset.name}</h1>
@@ -64,12 +73,13 @@ export function AssetDetail({ assetId }: { assetId: string }) {
           </p>
         </div>
         <div className="row wrap">
+          <BackButton hash={place ? `#/places/${place.id}` : '#/'} label={place?.name ?? 'assets'} />
           <button type="button" className="btn" onClick={() => setEditingAsset(true)}>Edit</button>
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => {
-              sessionStorage.setItem('handy-draft', JSON.stringify({ assetId: asset.id }))
+              sessionStorage.setItem('handy-draft', JSON.stringify({ placeId: asset.placeId, assetId: asset.id }))
               window.location.hash = '#/add'
             }}
           >
@@ -82,6 +92,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         <AssetForm
           asset={asset}
           categories={categories}
+          places={places}
           onCancel={() => setEditingAsset(false)}
           onSave={async (next) => {
             await saveAsset(next)
@@ -99,12 +110,12 @@ export function AssetDetail({ assetId }: { assetId: string }) {
             onClick={() => {
               if (confirm(`Delete ${asset.name} and its items and logs?`)) {
                 void removeAsset(asset.id).then(() => {
-                  window.location.hash = '#/assets'
+                  window.location.hash = place ? `#/places/${place.id}` : '#/'
                 })
               }
             }}
           >
-            Delete asset
+            Delete system
           </button>
         </section>
       )}
@@ -135,10 +146,12 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         const due = getDueInfo(item, asset, today)
         return (
           <section className="card" key={item.id}>
-            <div className="row spread">
-              <strong>{item.name}</strong>
-              <StatusPill status={due.status} />
-            </div>
+            <button type="button" className="place-open" onClick={() => { window.location.hash = `#/systems/${asset.id}/items/${item.id}` }}>
+              <div className="row spread">
+                <strong>{item.name}</strong>
+                <StatusPill status={due.status} />
+              </div>
+            </button>
             <p className="muted small">
               {formatInterval(item)} · {due.summary}
               {item.lastServiceDate ? ` · last ${formatDisplayDate(item.lastServiceDate)}` : ''}
@@ -157,7 +170,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
                 onClick={() => {
                   sessionStorage.setItem(
                     'handy-draft',
-                    JSON.stringify({ assetId: asset.id, itemId: item.id, workDone: item.name }),
+                    JSON.stringify({ placeId: asset.placeId, assetId: asset.id, itemId: item.id, workDone: item.name }),
                   )
                   window.location.hash = '#/add'
                 }}

@@ -29,6 +29,8 @@ function item(overrides: Partial<MaintenanceItem> = {}): MaintenanceItem {
 function vehicle(overrides: Partial<Asset> = {}): Asset {
   return {
     id: 'asset-1',
+    placeId: 'place-car-1',
+    sortOrder: 0,
     name: 'Tesla Model 3',
     type: 'vehicle',
     location: 'Lutz, FL',

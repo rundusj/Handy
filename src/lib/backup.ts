@@ -1,9 +1,11 @@
-import { DATA_VERSION, type Asset, type HandyBackup, type MaintenanceItem, type PhotoRecord, type ServiceLog } from '../types'
+import { DATA_VERSION, type Asset, type HandyBackup, type MaintenanceItem, type PhotoRecord, type Place, type ServiceLog } from '../types'
 import { blobToBase64, base64ToBlob } from './photos'
+import { ensureHierarchy, migratePlace } from './hierarchy'
 import { assertSupportedBackupVersion, migrateAsset, migrateCategories, migrateItem } from './migrate'
 import { applyLastService } from './service'
 
 export async function buildBackup(
+  places: Place[],
   assets: Asset[],
   items: MaintenanceItem[],
   logs: ServiceLog[],
@@ -23,6 +25,7 @@ export async function buildBackup(
     version: DATA_VERSION,
     exportedAt: new Date().toISOString(),
     categories,
+    places,
     assets,
     items,
     logs,
@@ -31,6 +34,7 @@ export async function buildBackup(
 }
 
 export function backupToRecords(backup: HandyBackup): {
+  places: Place[]
   assets: Asset[]
   items: MaintenanceItem[]
   logs: ServiceLog[]
@@ -41,10 +45,12 @@ export function backupToRecords(backup: HandyBackup): {
   if (!Array.isArray(backup.assets) || !Array.isArray(backup.logs)) {
     throw new Error('This file is not a Handy backup.')
   }
-  const assets = backup.assets.map(migrateAsset)
+  const hierarchy = ensureHierarchy((backup.places ?? []).map(migratePlace), backup.assets.map(migrateAsset))
+  const assets = hierarchy.assets
   const logs = backup.logs
   const items = (backup.items ?? []).map((item, index) => applyLastService(migrateItem(item, index), logs))
   return {
+    places: hierarchy.places,
     assets,
     items,
     logs,
@@ -62,12 +68,16 @@ export function logsToCsv(
   logs: ServiceLog[],
   assets: Asset[],
   items: MaintenanceItem[],
+  places: Place[] = [],
 ): string {
   const assetName = new Map(assets.map((asset) => [asset.id, asset.name]))
+  const placeName = new Map(places.map((place) => [place.id, place.name]))
+  const assetPlace = new Map(assets.map((asset) => [asset.id, placeName.get(asset.placeId) ?? '']))
   const itemName = new Map(items.map((item) => [item.id, item.name]))
   const header = [
     'date',
-    'asset',
+    'place',
+    'system',
     'item',
     'mileage',
     'work_done',
@@ -82,6 +92,7 @@ export function logsToCsv(
     .map((log) =>
       [
         log.date,
+        assetPlace.get(log.assetId) ?? '',
         assetName.get(log.assetId) ?? '',
         log.itemId ? (itemName.get(log.itemId) ?? '') : '',
         log.mileage ?? '',

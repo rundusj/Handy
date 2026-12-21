@@ -8,6 +8,7 @@ import { useStore } from '../store'
 import type { PhotoRecord, QuickAddDraft, ServiceLog } from '../types'
 
 const EMPTY_DRAFT: QuickAddDraft = {
+  placeId: null,
   assetId: null,
   itemId: null,
   date: todayISO(),
@@ -35,15 +36,20 @@ function readSessionDraft(): { draft: QuickAddDraft | null; text: string } {
 }
 
 export function AddPage() {
-  const { assets, items, saveLog } = useStore()
+  const { places, assets, items, saveLog } = useStore()
   const initial = readSessionDraft()
   const [text, setText] = useState(initial.text)
-  const [draft, setDraft] = useState<QuickAddDraft | null>(initial.draft)
+  const [draft, setDraft] = useState<QuickAddDraft | null>(initial.draft ?? { ...EMPTY_DRAFT, date: todayISO() })
   const [photos, setPhotos] = useState<PhotoRecord[]>([])
   const [ocrBusy, setOcrBusy] = useState(false)
   const [ocrStatus, setOcrStatus] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const resolvedPlaceId = draft?.placeId ?? assets.find((asset) => asset.id === draft?.assetId)?.placeId ?? null
+  const placeSystems = useMemo(
+    () => (resolvedPlaceId ? assets.filter((asset) => asset.placeId === resolvedPlaceId) : []),
+    [assets, resolvedPlaceId],
+  )
   const assetItems = useMemo(
     () => items.filter((item) => item.assetId === draft?.assetId),
     [items, draft?.assetId],
@@ -55,6 +61,7 @@ export function AddPage() {
       ...EMPTY_DRAFT,
       ...parsed,
       assetId: parsed.assetId ?? draft?.assetId ?? null,
+      placeId: assets.find((asset) => asset.id === (parsed.assetId ?? draft?.assetId))?.placeId ?? draft?.placeId ?? null,
       itemId: parsed.itemId ?? draft?.itemId ?? null,
     })
   }
@@ -83,6 +90,7 @@ export function AddPage() {
         ocrText: extracted,
         notes: parsed.notes || extracted,
         assetId: parsed.assetId ?? draft?.assetId ?? null,
+        placeId: assets.find((asset) => asset.id === (parsed.assetId ?? draft?.assetId))?.placeId ?? draft?.placeId ?? null,
       })
       setOcrStatus('Review the extracted text before saving.')
     } catch (err) {
@@ -95,6 +103,8 @@ export function AddPage() {
 
   async function save() {
     if (!draft?.assetId || !draft.workDone.trim()) return
+    const placeId = draft.placeId ?? assets.find((asset) => asset.id === draft.assetId)?.placeId
+    if (!placeId) return
     setSaving(true)
     const log: ServiceLog = {
       id: newId(),
@@ -113,7 +123,7 @@ export function AddPage() {
     await saveLog(log, photos)
     sessionStorage.removeItem('handy-draft')
     setSaving(false)
-    window.location.hash = `#/assets/${draft.assetId}`
+    window.location.hash = `#/systems/${draft.assetId}`
   }
 
   return (
@@ -187,14 +197,30 @@ export function AddPage() {
           {photos[0] ? <PhotoThumb photo={photos[0]} alt="Draft photo" className="photo-large" /> : null}
           <div className="grid-2">
             <div className="field">
-              <label htmlFor="draft-asset">Asset</label>
+              <label htmlFor="draft-place">Asset</label>
+              <select
+                id="draft-place"
+                value={resolvedPlaceId ?? ''}
+                onChange={(event) => setDraft({ ...draft, placeId: event.target.value || null, assetId: null, itemId: null })}
+              >
+                <option value="">Choose asset</option>
+                {places.map((place) => (
+                  <option key={place.id} value={place.id}>{place.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="draft-asset">System</label>
               <select
                 id="draft-asset"
                 value={draft.assetId ?? ''}
-                onChange={(event) => setDraft({ ...draft, assetId: event.target.value, itemId: null })}
+                onChange={(event) => {
+                  const system = assets.find((asset) => asset.id === event.target.value)
+                  setDraft({ ...draft, assetId: event.target.value || null, placeId: system?.placeId ?? draft.placeId, itemId: null })
+                }}
               >
-                <option value="">Choose asset</option>
-                {assets.map((asset) => (
+                <option value="">Choose system</option>
+                {placeSystems.map((asset) => (
                   <option key={asset.id} value={asset.id}>{asset.name}</option>
                 ))}
               </select>
@@ -280,12 +306,12 @@ export function AddPage() {
               onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
             />
           </div>
-          {!draft.assetId ? <p className="banner">Choose an asset before saving.</p> : null}
+          {!resolvedPlaceId || !draft.assetId ? <p className="banner">Choose an asset and a system before saving.</p> : null}
           <button
             type="button"
             className="btn btn-primary"
             data-testid="save-log"
-            disabled={saving || !draft.assetId || !draft.workDone.trim()}
+            disabled={saving || !resolvedPlaceId || !draft.assetId || !draft.workDone.trim()}
             onClick={() => void save()}
           >
             Confirm and save

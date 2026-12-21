@@ -1,12 +1,14 @@
-import type { Asset, MaintenanceItem, PhotoRecord, ServiceLog } from '../types'
+import type { Asset, MaintenanceItem, PhotoRecord, Place, ServiceLog } from '../types'
 import { DATA_VERSION } from '../types'
+import { ensureHierarchy, migratePlace } from './hierarchy'
 import { migrateAsset, migrateCategories, migrateItem } from './migrate'
 import { applyLastService } from './service'
 
 const DB_NAME = 'handy'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 export interface HandySnapshot {
+  places: Place[]
   assets: Asset[]
   items: MaintenanceItem[]
   logs: ServiceLog[]
@@ -20,6 +22,7 @@ function openDb(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
+      if (!db.objectStoreNames.contains('places')) db.createObjectStore('places', { keyPath: 'id' })
       if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets', { keyPath: 'id' })
       if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' })
       if (!db.objectStoreNames.contains('logs')) db.createObjectStore('logs', { keyPath: 'id' })
@@ -48,8 +51,9 @@ function txDone(tx: IDBTransaction): Promise<void> {
 
 export async function loadSnapshot(): Promise<HandySnapshot> {
   const db = await openDb()
-  const tx = db.transaction(['assets', 'items', 'logs', 'photos', 'meta'], 'readonly')
-  const [rawAssets, rawItems, logs, photos, seededRow, categoriesRow, versionRow] = await Promise.all([
+  const tx = db.transaction(['places', 'assets', 'items', 'logs', 'photos', 'meta'], 'readonly')
+  const [rawPlaces, rawAssets, rawItems, logs, photos, seededRow, categoriesRow, versionRow] = await Promise.all([
+    req(tx.objectStore('places').getAll() as IDBRequest<unknown[]>),
     req(tx.objectStore('assets').getAll() as IDBRequest<unknown[]>),
     req(tx.objectStore('items').getAll() as IDBRequest<unknown[]>),
     req(tx.objectStore('logs').getAll() as IDBRequest<ServiceLog[]>),
@@ -61,11 +65,14 @@ export async function loadSnapshot(): Promise<HandySnapshot> {
   await txDone(tx)
   db.close()
 
-  const assets = rawAssets.map(migrateAsset)
+  const migratedAssets = rawAssets.map(migrateAsset)
+  const hierarchy = ensureHierarchy(rawPlaces.map(migratePlace), migratedAssets)
+  const assets = hierarchy.assets
   const items = rawItems.map((item, index) => applyLastService(migrateItem(item, index), logs))
   const categories = migrateCategories(categoriesRow?.value, assets)
   const snapshot = {
-    assets,
+    places: [...hierarchy.places].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+    assets: [...assets].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
     items,
     logs,
     photos,
@@ -75,6 +82,7 @@ export async function loadSnapshot(): Promise<HandySnapshot> {
 
   if (
     versionRow?.value !== DATA_VERSION ||
+    hierarchy.changed ||
     rawItems.some((item) => !('timeIntervalValue' in (item as object)) || !('baselineServiceDate' in (item as object)))
   ) {
     await persistMigrated(snapshot)
@@ -84,13 +92,18 @@ export async function loadSnapshot(): Promise<HandySnapshot> {
 
 async function persistMigrated(snapshot: HandySnapshot): Promise<void> {
   const db = await openDb()
-  const tx = db.transaction(['assets', 'items', 'meta'], 'readwrite')
+  const tx = db.transaction(['places', 'assets', 'items', 'meta'], 'readwrite')
+  for (const place of snapshot.places) tx.objectStore('places').put(place)
   for (const asset of snapshot.assets) tx.objectStore('assets').put(asset)
   for (const item of snapshot.items) tx.objectStore('items').put(item)
   tx.objectStore('meta').put({ key: 'categories', value: snapshot.categories })
   tx.objectStore('meta').put({ key: 'schemaVersion', value: DATA_VERSION })
   await txDone(tx)
   db.close()
+}
+
+export async function putPlace(place: Place): Promise<void> {
+  await putRecord('places', place)
 }
 
 export async function putAsset(asset: Asset): Promise<void> {
@@ -121,6 +134,17 @@ async function putRecord(store: string, value: unknown): Promise<void> {
   const db = await openDb()
   const tx = db.transaction(store, 'readwrite')
   tx.objectStore(store).put(value)
+  await txDone(tx)
+  db.close()
+}
+
+export async function deletePlaceCascade(placeId: string): Promise<void> {
+  const snapshot = await loadSnapshot()
+  const systems = snapshot.assets.filter((asset) => asset.placeId === placeId)
+  for (const system of systems) await deleteAssetCascade(system.id)
+  const db = await openDb()
+  const tx = db.transaction('places', 'readwrite')
+  tx.objectStore('places').delete(placeId)
   await txDone(tx)
   db.close()
 }
@@ -168,6 +192,7 @@ export async function markSeeded(): Promise<void> {
 }
 
 export async function replaceAll(data: {
+  places: Place[]
   assets: Asset[]
   items: MaintenanceItem[]
   logs: ServiceLog[]
@@ -175,11 +200,13 @@ export async function replaceAll(data: {
   categories: string[]
 }): Promise<void> {
   const db = await openDb()
-  const tx = db.transaction(['assets', 'items', 'logs', 'photos', 'meta'], 'readwrite')
+  const tx = db.transaction(['places', 'assets', 'items', 'logs', 'photos', 'meta'], 'readwrite')
+  tx.objectStore('places').clear()
   tx.objectStore('assets').clear()
   tx.objectStore('items').clear()
   tx.objectStore('logs').clear()
   tx.objectStore('photos').clear()
+  for (const place of data.places) tx.objectStore('places').put(place)
   for (const asset of data.assets) tx.objectStore('assets').put(asset)
   for (const item of data.items) tx.objectStore('items').put(applyLastService(item, data.logs))
   for (const log of data.logs) tx.objectStore('logs').put(log)
@@ -192,17 +219,19 @@ export async function replaceAll(data: {
 }
 
 export async function seedIfEmpty(
+  places: Place[],
   assets: Asset[],
   items: MaintenanceItem[],
   categories: string[],
 ): Promise<boolean> {
   const snapshot = await loadSnapshot()
-  if (snapshot.seeded || snapshot.assets.length > 0) {
+  if (snapshot.seeded || snapshot.assets.length > 0 || snapshot.places.length > 0) {
     if (!snapshot.seeded) await markSeeded()
     return false
   }
   const db = await openDb()
-  const tx = db.transaction(['assets', 'items', 'meta'], 'readwrite')
+  const tx = db.transaction(['places', 'assets', 'items', 'meta'], 'readwrite')
+  for (const place of places) tx.objectStore('places').put(place)
   for (const asset of assets) tx.objectStore('assets').put(asset)
   for (const item of items) tx.objectStore('items').put(item)
   tx.objectStore('meta').put({ key: 'seeded', value: true })

@@ -38,7 +38,7 @@ export function Dashboard() {
     <div>
       <div className="page-head">
         <div>
-          <h1>Dashboard</h1>
+          <h1>Due</h1>
           <p className="lede">Not logged yet, overdue, due soon, and upcoming work.</p>
         </div>
       </div>
@@ -101,7 +101,7 @@ function DueSection({
               type="button"
               className="due-item"
               onClick={() => {
-                window.location.hash = `#/assets/${row.item.assetId}`
+                window.location.hash = `#/systems/${row.item.assetId}/items/${row.item.id}`
               }}
             >
               <div className="row spread">

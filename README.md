@@ -1,15 +1,15 @@
 # Handy
 
-Personal home and vehicle maintenance tracker for one person. Handy keeps assets, maintenance items, and service logs in the browser with IndexedDB. There is no login and no server database.
+Personal home and vehicle maintenance tracker for one person. Handy keeps assets, systems, maintenance items, and service logs in the browser with IndexedDB. There is no login and no server database.
+
+The landing screen lists top-level assets. Open one to see its systems, then open a system to see its items.
 
 Starter assets for Lutz, FL:
 
-- HVAC air filter
-- Tesla Model 3 and Tesla Model Y
-- Reverse osmosis (RO) water system
-- Private well
-- Smart locks
-- Septic system
+- Home: HVAC, RO system, private well, septic system, and smart locks
+- Car 1: Tesla Model 3
+- Car 2: Tesla Model Y
+- Shed and Yard start empty
 
 ## Run locally
 
@@ -33,7 +33,9 @@ npm run preview
 
 ## What you can do
 
-- Create, edit, and delete assets, including custom types such as pool or generator
+- Create, edit, delete, and reorder top-level assets and the systems inside them
+- Create, edit, and delete systems, including custom types such as pool or generator
+- Data and JSON backups are version 3. Import still reads version 1 and version 2 backups and maps old assets into the hierarchy
 - Track maintenance items by time, mileage, or both, whichever comes first
 - Keep custom fields such as filter size, MERV, TDS, PSI, or serial number
 - Add, rename, reorder, and duplicate items
