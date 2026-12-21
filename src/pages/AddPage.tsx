@@ -156,7 +156,7 @@ export function AddPage() {
             data-testid="add-text"
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Tesla Model Y cabin air filter, 18,420 miles, $36"
+            placeholder="Cabin air filter, 18,420 miles, $36"
           />
         </div>
         <div className="row wrap">

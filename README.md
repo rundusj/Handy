@@ -4,11 +4,10 @@ Personal home and vehicle maintenance tracker for one person. Handy keeps assets
 
 The landing screen lists top-level assets. Open one to see its systems, then open a system to see its items.
 
-Starter assets for Lutz, FL:
+Starter assets:
 
 - Home: HVAC with 5 example filters in 3 sizes, kitchen RO with 5 example filters, private well, septic system, and smart locks. Part numbers are left blank.
-- Car 1: 2022 Tesla Model 3
-- Car 2: 2021 Tesla Model Y
+- Car 1 and Car 2: each starts with one system named Vehicle. The year, model, and location are left blank so they can be filled in.
 - Shed and Yard start empty
 
 ## Run locally

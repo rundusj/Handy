@@ -125,11 +125,7 @@ export function parseQuickAdd(
     }
   }
   if (!draft.assetId) {
-    if (/\bmodel\s*3\b/i.test(original)) {
-      draft.assetId = assets.find((asset) => /model 3/i.test(asset.name))?.id ?? null
-    } else if (/\bmodel\s*y\b/i.test(original)) {
-      draft.assetId = assets.find((asset) => /model y/i.test(asset.name))?.id ?? null
-    } else if (/\bhvac|air filter|furnace\b/i.test(original)) {
+    if (/\bhvac|air filter|furnace\b/i.test(original)) {
       draft.assetId = assets.find((asset) => /hvac/i.test(asset.name))?.id ?? null
     } else if (/\bro\b|reverse osmosis|membrane|prefilter/i.test(original)) {
       draft.assetId = assets.find((asset) => /ro system/i.test(asset.name))?.id ?? null

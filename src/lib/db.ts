@@ -1,6 +1,6 @@
 import type { Asset, MaintenanceItem, PhotoRecord, Place, ServiceLog } from '../types'
 import { DATA_VERSION } from '../types'
-import { ensureHierarchy, migratePlace, prefillCarYears } from './hierarchy'
+import { ensureHierarchy, migratePlace } from './hierarchy'
 import { migrateAsset, migrateCategories, migrateItem } from './migrate'
 import { applyLastService } from './service'
 
@@ -67,8 +67,7 @@ export async function loadSnapshot(): Promise<HandySnapshot> {
 
   const migratedAssets = rawAssets.map(migrateAsset)
   const hierarchy = ensureHierarchy(rawPlaces.map(migratePlace), migratedAssets)
-  const years = prefillCarYears(hierarchy.assets)
-  const assets = years.assets
+  const assets = hierarchy.assets
   const items = rawItems.map((item, index) => applyLastService(migrateItem(item, index), logs))
   const categories = migrateCategories(categoriesRow?.value, assets)
   const snapshot = {
@@ -84,7 +83,6 @@ export async function loadSnapshot(): Promise<HandySnapshot> {
   if (
     versionRow?.value !== DATA_VERSION ||
     hierarchy.changed ||
-    years.changed ||
     rawItems.some((item) => !('timeIntervalValue' in (item as object)) || !('baselineServiceDate' in (item as object)) || !('partLines' in (item as object)))
   ) {
     await persistMigrated(snapshot)

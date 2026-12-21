@@ -41,9 +41,9 @@ describe('backup and record migration', () => {
 
     const asset = migrateAsset({
       id: 'asset-1',
-      name: 'Model 3',
+      name: 'Vehicle',
       type: 'vehicle',
-      location: 'Lutz, FL',
+      location: '',
       specs: 'AWD',
       notes: '',
     })

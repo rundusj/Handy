@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { backupToRecords } from './backup'
 import { loadSnapshot, putAsset, putItem, seedIfEmpty } from './db'
 import { duplicateSystem, emptyItem } from './forms'
-import { prefillCarYears } from './hierarchy'
-import { migrateAsset, migrateItem } from './migrate'
+import { migrateItem } from './migrate'
 import { starterData } from './seed'
 
 async function resetDb() {
@@ -88,52 +87,49 @@ describe('open-ended maintenance data', () => {
     expect(structured.partLines).toHaveLength(2)
   })
 
-  it('prefills car years only when the year is unset', async () => {
+  it('leaves starter car year, model, and location blank', () => {
     const starter = starterData()
-    expect(starter.assets.find((asset) => asset.id === 'seed-model-3')?.year).toBe(2022)
-    expect(starter.assets.find((asset) => asset.id === 'seed-model-y')?.year).toBe(2021)
+    const cars = starter.assets.filter((asset) => asset.id === 'seed-car-1' || asset.id === 'seed-car-2')
+    expect(cars.map((asset) => asset.name)).toEqual(['Vehicle', 'Vehicle'])
+    expect(cars.every((asset) => asset.year == null && asset.specs === '' && asset.location === '')).toBe(true)
+  })
 
-    const unset = prefillCarYears([
-      migrateAsset({ id: 'seed-model-3', name: 'Tesla Model 3', type: 'vehicle', placeId: 'place-car-1', notes: 'keep' }),
-      migrateAsset({ id: 'seed-model-y', name: 'Tesla Model Y', type: 'vehicle', placeId: 'place-car-2', year: 2019 }),
-    ])
-    expect(unset.assets.find((asset) => asset.id === 'seed-model-3')?.year).toBe(2022)
-    expect(unset.assets.find((asset) => asset.id === 'seed-model-3')?.notes).toBe('keep')
-    expect(unset.assets.find((asset) => asset.id === 'seed-model-y')?.year).toBe(2019)
-
+  it('does not rewrite a saved car when the starter data changes', async () => {
+    const starter = starterData()
     await seedIfEmpty(
       starter.places,
-      starter.assets.map((asset) => (asset.id === 'seed-model-3' ? { ...asset, year: null, notes: 'saved note' } : asset)),
+      starter.assets.map((asset) => (asset.id === 'seed-car-1' ? { ...asset, name: 'Saved car', notes: 'saved note', year: 2018 } : asset)),
       starter.items,
       starter.categories,
     )
+    expect(await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)).toBe(false)
     const loaded = await loadSnapshot()
-    expect(loaded.assets.find((asset) => asset.id === 'seed-model-3')?.year).toBe(2022)
-    expect(loaded.assets.find((asset) => asset.id === 'seed-model-3')?.notes).toBe('saved note')
-    expect(loaded.assets.find((asset) => asset.id === 'seed-model-y')?.year).toBe(2021)
+    expect(loaded.assets.find((asset) => asset.id === 'seed-car-1')?.name).toBe('Saved car')
+    expect(loaded.assets.find((asset) => asset.id === 'seed-car-1')?.notes).toBe('saved note')
+    expect(loaded.assets.find((asset) => asset.id === 'seed-car-1')?.year).toBe(2018)
     expect(loaded.items).toHaveLength(starter.items.length)
   })
 
-  it('imports an older backup and fills a missing car year', () => {
+  it('imports an older backup without inventing a car year or location', () => {
     const records = backupToRecords({
       version: 3,
       exportedAt: '2026-12-21T00:00:00.000Z',
       places: [{ id: 'place-car-1', name: 'Car 1', sortOrder: 1, notes: '', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }],
       assets: [{
-        id: 'seed-model-3',
+        id: 'seed-car-1',
         placeId: 'place-car-1',
-        name: 'Tesla Model 3',
+        name: 'Saved car',
         type: 'vehicle',
-        location: 'Lutz, FL',
-        specs: 'Tesla Model 3',
+        location: '',
+        specs: '',
         notes: 'saved',
         currentMileage: 18000,
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       }],
       items: [{
-        id: 'seed-m3-cabin',
-        assetId: 'seed-model-3',
+        id: 'seed-car-1-cabin',
+        assetId: 'seed-car-1',
         name: 'Cabin air filter',
         parts: 'Cabin filter',
         timeIntervalValue: 24,
@@ -142,7 +138,8 @@ describe('open-ended maintenance data', () => {
       logs: [],
       photos: [],
     })
-    expect(records.assets[0]?.year).toBe(2022)
+    expect(records.assets[0]?.year).toBeNull()
+    expect(records.assets[0]?.location).toBe('')
     expect(records.assets[0]?.notes).toBe('saved')
     expect(records.assets[0]?.currentMileage).toBe(18000)
     expect(records.items[0]?.parts).toBe('Cabin filter')

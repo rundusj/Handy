@@ -44,18 +44,18 @@ describe('IndexedDB persistence', () => {
   it('keeps a baseline, ignores a backdated log, and clears last service after the last log is deleted', async () => {
     const starter = starterData()
     await seedIfEmpty(starter.places, starter.assets, starter.items, starter.categories)
-    const item = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-m3-cabin')
+    const item = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-car-1-cabin')
     expect(item).toBeTruthy()
     await putItem({
       ...item!,
       baselineServiceDate: '2026-06-01',
       baselineServiceMileage: 12000,
     })
-    await recomputeItemLastService('seed-m3-cabin')
+    await recomputeItemLastService('seed-car-1-cabin')
     await putLog({
       id: 'log-old',
-      assetId: 'seed-model-3',
-      itemId: 'seed-m3-cabin',
+      assetId: 'seed-car-1',
+      itemId: 'seed-car-1-cabin',
       date: '2026-03-01',
       mileage: 11000,
       workDone: 'Backdated',
@@ -66,8 +66,8 @@ describe('IndexedDB persistence', () => {
       photoIds: [],
       createdAt: '2026-03-01T00:00:00.000Z',
     })
-    await recomputeItemLastService('seed-m3-cabin')
-    let loaded = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-m3-cabin')
+    await recomputeItemLastService('seed-car-1-cabin')
+    let loaded = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-car-1-cabin')
     expect(loaded?.lastServiceDate).toBe('2026-06-01')
     expect(loaded?.baselineServiceMileage).toBe(12000)
 
@@ -76,14 +76,14 @@ describe('IndexedDB persistence', () => {
       baselineServiceDate: null,
       baselineServiceMileage: null,
     })
-    await recomputeItemLastService('seed-m3-cabin')
-    loaded = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-m3-cabin')
+    await recomputeItemLastService('seed-car-1-cabin')
+    loaded = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-car-1-cabin')
     expect(loaded?.lastServiceDate).toBe('2026-03-01')
 
     const { deleteLog } = await import('./db')
     await deleteLog('log-old')
-    await recomputeItemLastService('seed-m3-cabin')
-    loaded = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-m3-cabin')
+    await recomputeItemLastService('seed-car-1-cabin')
+    loaded = (await loadSnapshot()).items.find((entry) => entry.id === 'seed-car-1-cabin')
     expect(loaded?.baselineServiceDate).toBeNull()
     expect(loaded?.lastServiceDate).toBeNull()
   })
@@ -128,7 +128,7 @@ describe('IndexedDB persistence', () => {
           id: 'v1-hvac',
           name: 'V1 HVAC',
           type: 'house',
-          location: 'Lutz, FL',
+          location: '',
           specs: '',
           notes: '',
           currentMileage: null,
@@ -182,7 +182,7 @@ describe('IndexedDB persistence', () => {
           id: 'seed-hvac',
           name: 'HVAC',
           type: 'house',
-          location: 'Lutz, FL',
+          location: '',
           specs: '',
           notes: 'legacy note',
           currentMileage: null,
